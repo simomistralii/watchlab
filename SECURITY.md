@@ -8,9 +8,12 @@ derives nothing, and writes nothing except an in-memory cache.
 
 ## Reporting
 
-Open a private security advisory on
-[GitHub](https://github.com/simomistralii/watchlab/security/advisories/new) or
-email the maintainer. Please do not open a public issue for a vulnerability.
+Use GitHub's private vulnerability reporting: the **Security** tab of this
+repository, then **Report a vulnerability**. If that button is not shown, email
+**iamsimoka@gmail.com** with the subject `[security] watchlab`. Please do not open a
+public issue for a vulnerability.
+
+The [shared security policy](https://github.com/simomistralii/.github/blob/main/SECURITY.md) says what happens next.
 
 ## In scope
 
