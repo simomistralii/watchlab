@@ -101,10 +101,19 @@ class UrllibTransport:
                     url=url,
                 )
         except urllib.error.HTTPError as exc:
+            # HTTPError is also a response object. Read it and close it here, so the
+            # body is not left to the garbage collector: Python warns about the
+            # unclosed response, and a warning is a failing test in this project.
+            fp = getattr(exc, "fp", None)
+            try:
+                body = exc.read() if fp is not None else b""
+            finally:
+                if fp is not None:
+                    exc.close()
             return Response(
                 status=exc.code,
                 headers=dict(exc.headers or {}),
-                body=exc.read(),
+                body=body,
                 url=url,
             )
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
