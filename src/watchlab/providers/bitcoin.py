@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from ..addresses import BITCOIN, Address
 from ..http import HttpClient, HttpError, JsonError, TransportError
-from .base import Balance, ProviderError, utc_now
+from .base import Balance, ProviderError, base_units, utc_now
 
 DEFAULT_BITCOIN_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("blockstream", "https://blockstream.info/api"),
@@ -22,12 +22,13 @@ DEFAULT_BITCOIN_ENDPOINTS: tuple[tuple[str, str], ...] = (
 
 
 def _totals(stats: Any, field: str, provider: str) -> int:
+    """Funded minus spent. Each total must be a non-negative integer of satoshis."""
     if not isinstance(stats, dict):
         raise ProviderError(provider, f"response is missing {field!r}")
-    funded = stats.get("funded_txo_sum")
-    spent = stats.get("spent_txo_sum")
-    if not isinstance(funded, int) or not isinstance(spent, int):
-        raise ProviderError(provider, f"{field!r} has no integer funded/spent totals")
+    funded = base_units(stats.get("funded_txo_sum"))
+    spent = base_units(stats.get("spent_txo_sum"))
+    if funded is None or spent is None:
+        raise ProviderError(provider, f"{field!r} has no non-negative integer funded/spent totals")
     return funded - spent
 
 
@@ -51,6 +52,11 @@ class EsploraProvider:
         if not isinstance(data, dict):
             raise ProviderError(self.name, "expected a JSON object", url=url)
         confirmed = _totals(data.get("chain_stats"), "chain_stats", self.name)
+        if confirmed < 0:
+            # More spent than ever funded is impossible on chain. Report the
+            # endpoint as broken rather than print a negative balance.
+            raise ProviderError(self.name, "chain_stats spends more than it funds", url=url)
+        # The mempool difference may be negative: a pending payment out.
         unconfirmed = _totals(data.get("mempool_stats"), "mempool_stats", self.name)
 
         return Balance(

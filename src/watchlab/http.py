@@ -14,7 +14,9 @@ no network at all.
 
 from __future__ import annotations
 
+import http.client
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -27,6 +29,22 @@ from urllib.parse import urlsplit
 USER_AGENT = "watchlab/0.1.0 (+https://github.com/simomistralii/watchlab)"
 
 RETRY_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+
+# A balance answer is a few hundred bytes. Anything far larger is not one, and
+# reading it whole would let a misbehaving endpoint fill memory.
+MAX_RESPONSE_BYTES = 1 << 20
+
+# Text an endpoint sends back (an error body, an RPC message) ends up in a
+# terminal. Control characters there can rewrite the screen, so they go.
+_CONTROL = {code: " " for code in range(32)} | {127: " "} | {code: " " for code in range(0x80, 0xA0)}
+
+
+def printable(text: str, limit: int | None = None) -> str:
+    """Strip control characters (including ANSI escapes' ESC) and collapse whitespace."""
+    cleaned = " ".join(text.translate(_CONTROL).split())
+    if limit is not None and len(cleaned) > limit:
+        cleaned = cleaned[: limit - 3].rstrip() + "..."
+    return cleaned
 
 
 class TransportError(Exception):
@@ -45,7 +63,7 @@ class HttpError(Exception):
         self.url = url
         self.body = body
         self.retry_after = retry_after
-        detail = body.strip().replace("\n", " ")[:200]
+        detail = printable(body, 200)
         message = f"HTTP {status} from {urlsplit(url).netloc or url}"
         if detail:
             message = f"{message}: {detail}"
@@ -72,11 +90,37 @@ class Transport(Protocol):
     ) -> Response: ...
 
 
+class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to another https URL, never down to plain http."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        if urlsplit(req.full_url).scheme == "https" and urlsplit(newurl).scheme != "https":
+            scheme = urlsplit(newurl).scheme or "a relative"
+            raise TransportError(f"refused a redirect from https to {scheme} URL")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _read_limited(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    body: bytes = stream.read(limit + 1)
+    if len(body) > limit:
+        raise TransportError(f"response is larger than {limit} bytes; not a balance answer")
+    return body
+
+
 class UrllibTransport:
-    """The real transport: one urllib request, no redirects beyond the default."""
+    """The real transport: one urllib request, https redirects only, a capped body."""
 
     def __init__(self, user_agent: str = USER_AGENT) -> None:
         self.user_agent = user_agent
+        self._opener = urllib.request.build_opener(_HttpsOnlyRedirects())
 
     def send(
         self,
@@ -93,11 +137,11 @@ class UrllibTransport:
         for key, value in (headers or {}).items():
             request.add_header(key, value)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with self._opener.open(request, timeout=timeout) as response:
                 return Response(
                     status=response.status,
                     headers=dict(response.headers),
-                    body=response.read(),
+                    body=_read_limited(response),
                     url=url,
                 )
         except urllib.error.HTTPError as exc:
@@ -106,7 +150,7 @@ class UrllibTransport:
             # unclosed response, and a warning is a failing test in this project.
             fp = getattr(exc, "fp", None)
             try:
-                body = exc.read() if fp is not None else b""
+                body = _read_limited(exc) if fp is not None else b""
             finally:
                 if fp is not None:
                     exc.close()
@@ -116,17 +160,24 @@ class UrllibTransport:
                 body=body,
                 url=url,
             )
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise TransportError(f"{type(exc).__name__}: {exc}") from exc
+        except TransportError:
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException) as exc:
+            raise TransportError(printable(f"{type(exc).__name__}: {exc}", 300)) from exc
 
 
 def _retry_after(headers: Mapping[str, str]) -> float | None:
     for key, value in headers.items():
         if key.lower() == "retry-after":
             try:
-                return float(value)
+                seconds = float(value)
             except (TypeError, ValueError):
                 return None
+            # "nan", "inf" and negative numbers parse as floats but are not a
+            # wait: time.sleep() raises on them, so treat them as absent.
+            if not math.isfinite(seconds) or seconds < 0:
+                return None
+            return seconds
     return None
 
 

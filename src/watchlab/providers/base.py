@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from ..addresses import Address
+from ..http import printable
 
 
 class ProviderError(Exception):
@@ -22,6 +23,9 @@ class ProviderError(Exception):
         url: str | None = None,
     ) -> None:
         self.provider = provider
+        # Endpoint text is printed to a terminal; strip anything that could
+        # drive it, and keep one provider's story to one readable line.
+        message = printable(message, 300)
         self.message = message
         self.status = status
         self.url = url
@@ -30,6 +34,17 @@ class ProviderError(Exception):
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def base_units(value: Any) -> int | None:
+    """Return ``value`` if it is a non-negative integer amount, else None.
+
+    JSON ``true`` is an ``int`` to Python, and a negative balance is not a
+    balance, so both are rejected rather than shown.
+    """
+    if type(value) is not int or value < 0:
+        return None
+    return value
 
 
 def format_amount(amount: int, decimals: int) -> str:

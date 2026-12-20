@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="502" viewBox="0 0 980 502" role="img" aria-label="Median time per check, log scale, from tools/bench.py">
+<title>Median time per check, log scale, from tools/bench.py</title>
+<rect width="980" height="502" rx="14" fill="#0b1020"/>
+<g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<text x="24" y="40" font-size="20" fill="#e8eefc" font-weight="700">What a check costs before any network call</text>
+<text x="24" y="64" font-size="12.5" fill="#8d9bbd">Median per call, log scale · Python 3.13.18 on Intel(R) Xeon(R) Processor @ 2.30GHz · 2026-12-20</text>
+<line x1="330.0" y1="88" x2="330.0" y2="438" stroke="#1d2742"/>
+<text x="330" y="456" font-size="12" fill="#8d9bbd" text-anchor="middle">1 µs</text>
+<line x1="510.0" y1="88" x2="510.0" y2="438" stroke="#1d2742"/>
+<text x="510" y="456" font-size="12" fill="#8d9bbd" text-anchor="middle">10 µs</text>
+<line x1="690.0" y1="88" x2="690.0" y2="438" stroke="#1d2742"/>
+<text x="690" y="456" font-size="12" fill="#8d9bbd" text-anchor="middle">100 µs</text>
+<line x1="870.0" y1="88" x2="870.0" y2="438" stroke="#1d2742"/>
+<text x="870" y="456" font-size="12" fill="#8d9bbd" text-anchor="middle">1 ms</text>
+<text x="24" y="108" font-size="11" fill="#8d9bbd" font-weight="700" letter-spacing="1">REFUSAL GATE</text>
+<text x="316" y="131.5" font-size="13" fill="#e8eefc" text-anchor="end">refuse a 12-word seed phrase</text>
+<path d="M330 118H444.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#ff5c7a"/>
+<text x="456.442" y="131.5" font-size="12" fill="#e8eefc">4.5 µs</text>
+<text x="316" y="157.5" font-size="13" fill="#e8eefc" text-anchor="end">refuse a WIF private key</text>
+<path d="M330 144H459.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#ff5c7a"/>
+<text x="471.691" y="157.5" font-size="12" fill="#e8eefc">5.5 µs</text>
+<text x="316" y="183.5" font-size="13" fill="#e8eefc" text-anchor="end">pass a public address through</text>
+<path d="M330 170H460.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#ff5c7a"/>
+<text x="472.254" y="183.5" font-size="12" fill="#e8eefc">5.6 µs</text>
+<text x="24" y="208" font-size="11" fill="#8d9bbd" font-weight="700" letter-spacing="1">VALIDATE</text>
+<text x="316" y="231.5" font-size="13" fill="#e8eefc" text-anchor="end">Bitcoin P2PKH (Base58Check)</text>
+<path d="M330 218H448.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="460.948" y="231.5" font-size="12" fill="#e8eefc">4.8 µs</text>
+<text x="316" y="257.5" font-size="13" fill="#e8eefc" text-anchor="end">Bitcoin P2SH (Base58Check)</text>
+<path d="M330 244H450.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="462.871" y="257.5" font-size="12" fill="#e8eefc">4.9 µs</text>
+<text x="316" y="283.5" font-size="13" fill="#e8eefc" text-anchor="end">Bitcoin P2WPKH (bech32)</text>
+<path d="M330 270H571.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="583.349" y="283.5" font-size="12" fill="#e8eefc">23.1 µs</text>
+<text x="316" y="309.5" font-size="13" fill="#e8eefc" text-anchor="end">Bitcoin P2TR (bech32m)</text>
+<path d="M330 296H598.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="610.929" y="309.5" font-size="12" fill="#e8eefc">32.8 µs</text>
+<text x="316" y="335.5" font-size="13" fill="#e8eefc" text-anchor="end">Ethereum (EIP-55 checksum)</text>
+<path d="M330 322H774.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="786.825" y="335.5" font-size="12" fill="#e8eefc">312 µs</text>
+<text x="316" y="361.5" font-size="13" fill="#e8eefc" text-anchor="end">Solana (Base58, 32 bytes)</text>
+<path d="M330 348H502.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#4c8dff"/>
+<text x="514.237" y="361.5" font-size="12" fill="#e8eefc">9.5 µs</text>
+<text x="24" y="386" font-size="11" fill="#8d9bbd" font-weight="700" letter-spacing="1">PRIMITIVE</text>
+<text x="316" y="409.5" font-size="13" fill="#e8eefc" text-anchor="end">Keccak-256 for one EIP-55 checksum</text>
+<path d="M330 396H774.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H330Z" fill="#9b6bff"/>
+<text x="786.501" y="409.5" font-size="12" fill="#e8eefc">310 µs</text>
+<text x="24" y="484" font-size="12" fill="#8d9bbd">A lookup is bounded by the endpoint and the one-second-per-host limit, not by these. Regenerate with tools/bench.py, then tools/figures.py.</text>
+</g>
+</svg>

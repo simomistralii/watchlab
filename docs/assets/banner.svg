@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="watchlab: public addresses in, balances out, key material refused">
+<title>watchlab: public addresses in, balances out, key material refused</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#151036"/></linearGradient>
+<linearGradient id="title" x1="0" x2="1"><stop offset="0" stop-color="#2ee6d6"/><stop offset=".55" stop-color="#4c8dff"/><stop offset="1" stop-color="#9b6bff"/></linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ee6d6" stop-opacity="0"/><stop offset=".5" stop-color="#2ee6d6" stop-opacity=".9"/><stop offset="1" stop-color="#2ee6d6" stop-opacity="0"/></linearGradient>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#1d2742" stroke-width="1"/></pattern>
+<filter id="glow"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+@keyframes cycle{0%{opacity:0}1.00%{opacity:1}7.33%{opacity:1}8.33%{opacity:0}100%{opacity:0}}.slot{opacity:0;animation:cycle 31.2s linear infinite}
+.slot.first{opacity:1}
+@keyframes scan{0%{transform:translateY(0)}50%{transform:translateY(120px)}100%{transform:translateY(0)}}
+@keyframes dash{to{stroke-dashoffset:-40}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+.scan{animation:scan 3.2s ease-in-out infinite}
+.wire{stroke-dasharray:4 16;animation:dash 1.4s linear infinite}
+.pulse{animation:pulse 2.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.scan,.wire,.pulse{animation:none}.slot{animation:none}.slot.first{opacity:1}}
+</style>
+<rect width="1200" height="320" rx="18" fill="url(#bg)"/>
+<rect width="1200" height="320" rx="18" fill="url(#grid)" opacity=".6"/>
+<g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<text x="48" y="82" font-size="56" fill="url(#title)" font-weight="800" filter="url(#glow)">watchlab</text>
+<text x="52" y="116" font-size="19" fill="#8d9bbd">Public addresses in. Balances out. Keys refused at the door.</text>
+</g>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
+<rect x="48" y="160" width="420" height="120" rx="12" fill="#111a30" stroke="#1d2742"/>
+<text x="64" y="184" font-size="11" fill="#8d9bbd" letter-spacing="2">INPUT</text>
+<rect x="732" y="160" width="420" height="120" rx="12" fill="#111a30" stroke="#1d2742"/>
+<text x="748" y="184" font-size="11" fill="#8d9bbd" letter-spacing="2">VERDICT</text>
+<path class="wire" d="M478 220H548" stroke="#2ee6d6" stroke-width="2.5" fill="none"/>
+<path class="wire" d="M652 220H722" stroke="#2ee6d6" stroke-width="2.5" fill="none"/>
+<rect x="556" y="150" width="88" height="140" rx="16" fill="none" stroke="#4c8dff" stroke-width="2" class="pulse"/>
+<g class="scan"><rect x="560" y="154" width="80" height="12" fill="url(#beam)"/></g>
+<text x="600" y="224" font-size="13" fill="#e8eefc" text-anchor="middle" font-weight="700">GATE</text>
+<text x="600" y="242" font-size="11" fill="#8d9bbd" text-anchor="middle">no keys</text>
+<g class="slot first" style="animation-delay:0s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">1A1zP1eP5QGefi2…fTL5SLmv7DivfNa</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">bitcoin · p2pkh · read balance</text>
+</g>
+<g class="slot" style="animation-delay:2.6s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">12-word BIP-39 phrase</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">12-word seed phrase</text>
+</g>
+<g class="slot" style="animation-delay:5.2s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">bc1p0xlxvlhemja…4k9hcz7vqzk5jj0</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">bitcoin · p2tr · read balance</text>
+</g>
+<g class="slot" style="animation-delay:7.8s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">WIF private key</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">Wallet Import Format private key</text>
+</g>
+<g class="slot" style="animation-delay:10.4s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">0x9858EfFD232B4…D41EC34EcaEda94</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">ethereum · account · read balance</text>
+</g>
+<g class="slot" style="animation-delay:13s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">xprv extended key</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">extended key</text>
+</g>
+<g class="slot" style="animation-delay:15.6s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">HAgk14JpMQLgt6r…Dqxi472uT3DKpqk</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">solana · ed25519 · read balance</text>
+</g>
+<g class="slot" style="animation-delay:18.2s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">Solana keypair, Base58</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">Solana secret key</text>
+</g>
+<g class="slot" style="animation-delay:20.8s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">bc1qcr8te4kr609…4xv80jy8z306fyu</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">bitcoin · p2wpkh · read balance</text>
+</g>
+<g class="slot" style="animation-delay:23.4s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">encrypted keystore JSON</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">encrypted keystore file</text>
+</g>
+<g class="slot" style="animation-delay:26s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">37VucYSaXLCAsxY…bSi9eh4iEcbShgf</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">address</text>
+<text x="748" y="218" font-size="20" fill="#3ddc97" font-weight="700">PASS</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">bitcoin · p2sh · read balance</text>
+</g>
+<g class="slot" style="animation-delay:28.6s">
+<text x="64" y="226" font-size="15" fill="#e8eefc">a French BIP-39 phrase</text>
+<text x="64" y="256" font-size="12" fill="#8d9bbd">key material</text>
+<text x="748" y="218" font-size="20" fill="#ff5c7a" font-weight="700">REFUSED</text>
+<text x="748" y="250" font-size="13" fill="#e8eefc">12-word seed phrase</text>
+</g>
+</g>
+</svg>

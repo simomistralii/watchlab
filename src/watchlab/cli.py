@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from collections.abc import Iterable, Sequence
 from typing import Any
 
 from . import __version__
 from .client import DEFAULT_ENDPOINTS, Client, Lookup
-from .guard import KeyMaterialRefused
+from .guard import KeyMaterialRefused, join_word_runs, shown
+from .http import printable
 
 NOTE = (
     "Balances come from public endpoints and can lag or be wrong. A balance is "
@@ -30,6 +32,30 @@ usage:
 Public addresses only. watchlab refuses seed phrases, private keys and
 extended keys, never signs, and never derives anything.
 """
+
+
+def _seconds(*, allow_zero: bool) -> Any:
+    def parse(text: str) -> float:
+        try:
+            value = float(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds") from None
+        if not math.isfinite(value) or value < 0 or (value == 0 and not allow_zero):
+            bound = "0 or more" if allow_zero else "more than 0"
+            raise argparse.ArgumentTypeError(f"{text!r} must be a finite number {bound}")
+        return value
+
+    return parse
+
+
+def _count(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if not 0 <= value <= 10:
+        raise argparse.ArgumentTypeError(f"{text!r} must be between 0 and 10")
+    return value
 
 
 def _parser(command: str) -> argparse.ArgumentParser:
@@ -56,11 +82,23 @@ def _parser(command: str) -> argparse.ArgumentParser:
             "--provider",
             help="use only this provider (see `watchlab providers`)",
         )
-        parser.add_argument("--timeout", type=float, default=10.0, metavar="SECONDS")
-        parser.add_argument("--retries", type=int, default=2, metavar="N")
+        parser.add_argument(
+            "--timeout",
+            type=_seconds(allow_zero=False),
+            default=10.0,
+            metavar="SECONDS",
+            help="per-request timeout (default 10)",
+        )
+        parser.add_argument(
+            "--retries",
+            type=_count,
+            default=2,
+            metavar="N",
+            help="retries for transient failures, 0 to 10 (default 2)",
+        )
         parser.add_argument(
             "--cache-ttl",
-            type=float,
+            type=_seconds(allow_zero=True),
             default=60.0,
             metavar="SECONDS",
             help="how long a balance may be reused (default 60)",
@@ -165,8 +203,8 @@ def _run_validate(args: argparse.Namespace) -> int:
             payload.append({"refused": True, "reason": str(exc)})
         except ValueError as exc:
             failures += 1
-            rows.append(["invalid", "-", "-", f"{text}: {exc}"])
-            payload.append({"input": text, "valid": False, "error": str(exc)})
+            rows.append(["invalid", "-", "-", f"{printable(shown(text), 120)}: {exc}"])
+            payload.append({"input": shown(text), "valid": False, "error": str(exc)})
         else:
             rows.append(["ok", address.chain, address.kind, address.value])
             payload.append({**address.to_dict(), "valid": True})
@@ -223,7 +261,8 @@ def _addresses(args: argparse.Namespace, parser: argparse.ArgumentParser) -> lis
         parser.error(f"cannot read watchlist {args.file!r} as UTF-8")
     if not addresses:
         parser.error("provide at least one address or a non-empty watchlist")
-    return addresses
+    # A phrase split over lines or over unquoted arguments is refused whole.
+    return join_word_runs(addresses)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ..addresses import ETHEREUM, Address
 from ..http import HttpClient, HttpError, JsonError, TransportError
 from .base import Balance, ProviderError, utc_now
+
+# JSON-RPC quantities are "0x" followed by hex digits. int(x, 16) alone would
+# also take "-0x10", "1_0", " 0x10 " and full-width digits.
+_QUANTITY = re.compile(r"0x[0-9a-fA-F]{1,64}")
 
 DEFAULT_ETHEREUM_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("publicnode", "https://ethereum-rpc.publicnode.com"),
@@ -50,17 +55,16 @@ class EthereumProvider:
         result = self._call("eth_getBalance", [address.value, "latest"])
         if not isinstance(result, str):
             raise ProviderError(self.name, "eth_getBalance returned a non-string result", url=self.url)
-        try:
-            amount = int(result, 16)
-        except ValueError:
+        if _QUANTITY.fullmatch(result) is None:
             raise ProviderError(
-                self.name, f"eth_getBalance returned {result!r}, not hex", url=self.url
-            ) from None
+                self.name, f"eth_getBalance returned {result[:80]!r}, not a 0x hex quantity", url=self.url
+            )
+        amount = int(result, 16)
 
         height: int | None = None
         try:
             block = self._call("eth_blockNumber", [])
-            if isinstance(block, str):
+            if isinstance(block, str) and _QUANTITY.fullmatch(block):
                 height = int(block, 16)
         except ProviderError:
             # The balance is already in hand; a missing height is not a failure.

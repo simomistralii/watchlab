@@ -7,7 +7,7 @@ from typing import Any
 
 from ..addresses import SOLANA, Address
 from ..http import HttpClient, HttpError, JsonError, TransportError
-from .base import Balance, ProviderError, utc_now
+from .base import Balance, ProviderError, base_units, utc_now
 
 DEFAULT_SOLANA_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("solana-mainnet", "https://api.mainnet-beta.solana.com"),
@@ -51,11 +51,13 @@ class SolanaProvider:
         result: Any = data.get("result")
         if not isinstance(result, dict):
             raise ProviderError(self.name, "getBalance returned no result object", url=self.url)
-        value = result.get("value")
-        if not isinstance(value, int):
-            raise ProviderError(self.name, "getBalance result has no integer value", url=self.url)
+        value = base_units(result.get("value"))
+        if value is None:
+            raise ProviderError(
+                self.name, "getBalance result has no non-negative integer value", url=self.url
+            )
         context = result.get("context")
-        height = context.get("slot") if isinstance(context, dict) else None
+        height = base_units(context.get("slot")) if isinstance(context, dict) else None
 
         return Balance(
             address=address.value,
@@ -65,5 +67,5 @@ class SolanaProvider:
             decimals=9,
             provider=self.name,
             observed_at=utc_now(),
-            height=height if isinstance(height, int) else None,
+            height=height,
         )

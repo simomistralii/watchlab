@@ -146,8 +146,18 @@ class _FakeUrlopen:
     def __exit__(self, *args: object) -> None:
         return None
 
-    def read(self) -> bytes:
-        return self.body
+    def read(self, size: int = -1) -> bytes:
+        return self.body if size < 0 else self.body[:size]
+
+
+def _patch_open(monkeypatch: pytest.MonkeyPatch, fake: object) -> None:
+    """Answer every request the transport's opener makes with ``fake``."""
+    import urllib.request
+
+    def open_(self: object, request: object, data: object = None, timeout: object = None) -> object:
+        return fake(request, timeout=timeout)  # type: ignore[operator]
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", open_)
 
 
 def test_urllib_transport_returns_the_response(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,7 +171,7 @@ def test_urllib_transport_returns_the_response(monkeypatch: pytest.MonkeyPatch) 
         seen["user_agent"] = request.get_header("User-agent")
         return _FakeUrlopen()
 
-    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    _patch_open(monkeypatch, fake_urlopen)
     response = http_module.UrllibTransport().send("GET", "https://example.test/x", timeout=4.0)
     assert response.status == 200
     assert response.body == b'{"ok": true}'
@@ -181,7 +191,7 @@ def test_urllib_transport_turns_an_http_error_into_a_response(
             request.full_url, 503, "Service Unavailable", {}, None  # type: ignore[arg-type]
         )
 
-    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    _patch_open(monkeypatch, fake_urlopen)
     response = http_module.UrllibTransport().send("GET", "https://example.test/x")
     assert response.status == 503
 
@@ -206,7 +216,7 @@ def test_the_http_error_body_is_read_and_the_response_closed(
     def fake_urlopen(request, timeout=None):  # type: ignore[no-untyped-def]
         raise urllib.error.HTTPError(request.full_url, 503, "Service Unavailable", {}, fp)
 
-    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    _patch_open(monkeypatch, fake_urlopen)
     response = http_module.UrllibTransport().send("GET", "https://example.test/x")
     assert response.status == 503
     assert response.body == b'{"error": "down"}'
@@ -223,7 +233,7 @@ def test_urllib_transport_turns_a_network_error_into_a_transport_error(
     def fake_urlopen(request, timeout=None):  # type: ignore[no-untyped-def]
         raise urllib.error.URLError("name resolution failed")
 
-    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    _patch_open(monkeypatch, fake_urlopen)
     with pytest.raises(TransportError):
         http_module.UrllibTransport().send("GET", "https://example.test/x")
 
@@ -237,6 +247,6 @@ def test_a_slow_endpoint_times_out_as_a_transport_error(
     def fake_urlopen(request, timeout=None):  # type: ignore[no-untyped-def]
         raise TimeoutError("timed out")
 
-    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    _patch_open(monkeypatch, fake_urlopen)
     with pytest.raises(TransportError):
         http_module.UrllibTransport().send("GET", "https://example.test/x", timeout=0.01)

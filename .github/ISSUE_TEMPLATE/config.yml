@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security policy
+    url: https://github.com/simomistralii/watchlab/blob/main/SECURITY.md
+    about: Report a vulnerability privately, not in a public issue.

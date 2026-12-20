@@ -9,7 +9,7 @@ from typing import Any
 
 from .addresses import CHAINS, Address, validate
 from .cache import TTLCache
-from .guard import KeyMaterialRefused, assert_no_key_material
+from .guard import KeyMaterialRefused, assert_no_key_material, shown
 from .http import HttpClient, RateLimiter, Transport
 from .providers import (
     DEFAULT_BITCOIN_ENDPOINTS,
@@ -64,7 +64,7 @@ class Lookup:
     def to_dict(self) -> dict[str, Any]:
         if self.refused:
             return {"refused": True, "reason": self.error}
-        payload: dict[str, Any] = {"input": self.input}
+        payload: dict[str, Any] = {"input": shown(self.input)}
         if self.address is not None:
             payload.update(self.address.to_dict())
         if self.balance is not None:

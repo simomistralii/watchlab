@@ -1,0 +1,62 @@
+{
+  "note": "Median microseconds per call, from tools/bench.py. No network involved.",
+  "watchlab_version": "0.1.0",
+  "python": "3.13.18",
+  "implementation": "CPython",
+  "platform": "Linux x86_64",
+  "processor": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "date": "2026-12-20",
+  "repeats": 9,
+  "results": [
+    {
+      "group": "Refusal gate",
+      "operation": "refuse a 12-word seed phrase",
+      "median_us": 4.55
+    },
+    {
+      "group": "Refusal gate",
+      "operation": "refuse a WIF private key",
+      "median_us": 5.53
+    },
+    {
+      "group": "Refusal gate",
+      "operation": "pass a public address through",
+      "median_us": 5.57
+    },
+    {
+      "group": "Validate",
+      "operation": "Bitcoin P2PKH (Base58Check)",
+      "median_us": 4.82
+    },
+    {
+      "group": "Validate",
+      "operation": "Bitcoin P2SH (Base58Check)",
+      "median_us": 4.94
+    },
+    {
+      "group": "Validate",
+      "operation": "Bitcoin P2WPKH (bech32)",
+      "median_us": 23.07
+    },
+    {
+      "group": "Validate",
+      "operation": "Bitcoin P2TR (bech32m)",
+      "median_us": 32.83
+    },
+    {
+      "group": "Validate",
+      "operation": "Ethereum (EIP-55 checksum)",
+      "median_us": 311.51
+    },
+    {
+      "group": "Validate",
+      "operation": "Solana (Base58, 32 bytes)",
+      "median_us": 9.53
+    },
+    {
+      "group": "Primitive",
+      "operation": "Keccak-256 for one EIP-55 checksum",
+      "median_us": 310.22
+    }
+  ]
+}

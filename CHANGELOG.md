@@ -4,6 +4,48 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- The refusal gate now refuses key material that used to pass it and then be
+  echoed back as an "invalid address": seed phrases in the non-English BIP-39
+  wordlists (French, Spanish, Japanese with ideographic spaces, Chinese and the
+  rest), numbered, comma-separated or one-word-per-line phrases, 13- and
+  25-word phrases, testnet WIF keys, BIP-38 encrypted keys, Casascius mini keys,
+  128-character hex keypairs, and Solana keypairs in Base58 or as a byte array.
+- Text from an endpoint (error bodies, RPC messages) is stripped of control
+  characters before it is printed, so an endpoint cannot drive the terminal.
+- Redirects are followed only from https to https, and a response body over
+  1 MiB is refused unread.
+
+### Fixed
+
+- A `Retry-After` of `nan`, `inf` or a negative number crashed the client in
+  `time.sleep`; it is now ignored and the normal backoff applies.
+- `http.client` errors such as `IncompleteRead` escaped as tracebacks; they are
+  now transport errors and the next provider is tried.
+- Negative or boolean amounts from an endpoint were shown as balances. Esplora
+  totals, Solana lamports and slots must now be non-negative integers, and an
+  Ethereum quantity must be `0x` plus hex digits (`-0x10`, `0x1_0` and
+  full-width digits were accepted by `int(x, 16)`).
+- `--timeout 0`, `--timeout -1`, `--retries -1` and `--cache-ttl nan` were
+  accepted and failed later, or were ignored; they are now usage errors (exit 2).
+- The README said `tests/test_readme.py` checked its console blocks; the file
+  did not exist. It does now.
+
+### Added
+
+- `tests/test_e2e.py`: the installed CLI and library driven from outside the
+  checkout, through a local refusing proxy and a local fake Esplora/JSON-RPC
+  server, with no internet. CI runs it against the built wheel.
+- `tests/test_readme.py`, `tests/test_figures.py` and `tests/test_hardening.py`.
+- `tools/bench.py` and `tools/figures.py`, which write the README's banner,
+  pipeline diagram, timing chart, refusal table and performance paragraph from
+  the code.
+- CodeQL, Dependabot, issue and pull request templates. CI runs on Python 3.14
+  and checks that the figures are current.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added

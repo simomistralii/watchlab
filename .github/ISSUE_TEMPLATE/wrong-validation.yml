@@ -1,0 +1,27 @@
+name: Address accepted or rejected wrongly
+description: watchlab refused, rejected or accepted something it should not have.
+labels: [validation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paste the **public address** only. If the problem is that a key or phrase
+        was *not* refused, describe its format (for example "a 24-word Spanish
+        phrase") instead of pasting it.
+  - type: input
+    id: input
+    attributes:
+      label: The address, or the format that was not refused
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What watchlab said, and what you expected
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Where the expected answer comes from
+      description: A spec, a test vector or another implementation.

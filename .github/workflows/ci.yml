@@ -7,17 +7,21 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
@@ -30,15 +34,31 @@ jobs:
         run: mypy
       - name: Tests (no network)
         run: pytest --cov=watchlab --cov-report=term-missing
+      - name: Figures and README sections match the code
+        run: python tools/figures.py --check
       - name: Build
         run: python -m build
       - name: Check the distributions
         run: twine check dist/*
       - name: Install the wheel in a clean venv and use it offline
         run: |
-          python -m venv /tmp/wheel-venv
-          /tmp/wheel-venv/bin/pip install --quiet dist/*.whl
-          /tmp/wheel-venv/bin/watchlab --version
-          /tmp/wheel-venv/bin/watchlab validate 1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA | grep -q '^ok'
-          /tmp/wheel-venv/bin/watchlab providers | grep -q blockstream
-          /tmp/wheel-venv/bin/python -m watchlab --version
+          python -m venv "$RUNNER_TEMP/wheel-venv"
+          "$RUNNER_TEMP/wheel-venv/bin/pip" install --quiet "$GITHUB_WORKSPACE"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          bin="$RUNNER_TEMP/wheel-venv/bin"
+          "$bin/watchlab" --version
+          "$bin/watchlab" validate 1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA | grep -q '^ok'
+          "$bin/watchlab" providers | grep -q blockstream
+          "$bin/python" -m watchlab --version
+          # A seed phrase must be refused, exit 1, and never be echoed back.
+          out="$("$bin/watchlab" validate "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" || true)"
+          echo "$out" | grep -q '^refused'
+          if echo "$out" | grep -q 'abandon'; then echo "the phrase was echoed"; exit 1; fi
+      - name: End-to-end tests against the installed wheel, from outside the checkout
+        run: |
+          "$RUNNER_TEMP/wheel-venv/bin/pip" install --quiet pytest jsonschema
+          cd "$RUNNER_TEMP"
+          # WATCHLAB_E2E_INSTALLED makes the suite fail if it imported this checkout
+          # instead of the wheel, so a pass here is a pass for what users install.
+          WATCHLAB_E2E_INSTALLED=1 "$RUNNER_TEMP/wheel-venv/bin/pytest" -q -p no:cacheprovider \
+            --rootdir "$RUNNER_TEMP" -c /dev/null "$GITHUB_WORKSPACE/tests/test_e2e.py"
