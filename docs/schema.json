@@ -8,6 +8,7 @@
     "results"
   ],
   "properties": {
+    "notice": { "type": "string" },
     "results": {
       "type": "array",
       "items": {
@@ -88,6 +89,7 @@
                       "null"
                     ]
                   },
+                  "endpoint": { "type": "string" },
                   "provider": {
                     "type": "string"
                   },

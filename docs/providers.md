@@ -64,3 +64,25 @@ true` in JSON. Nothing is written to disk.
 | Every provider for the chain fails | exit code 1, each provider's error listed |
 
 The command exits 0 only when every address produced a balance.
+
+## Custom endpoints in the CLI
+
+Set `WATCHLAB_BITCOIN_ENDPOINTS`, `WATCHLAB_ETHEREUM_ENDPOINTS` or
+`WATCHLAB_SOLANA_ENDPOINTS` to replace that chain's default providers.
+For example, to try two local Esplora servers in order:
+
+```sh
+export WATCHLAB_BITCOIN_ENDPOINTS='local=http://localhost:3000/api,backup=http://localhost:3001/api'
+watchlab providers
+```
+
+Use comma-separated `name=url` pairs with distinct names made of ASCII
+letters, digits, dots, underscores and hyphens. Only HTTP and HTTPS are
+accepted. Prefer HTTPS outside localhost. Use public URLs without user
+credentials, query strings or fragments. Never put secrets in the path.
+Unset the variable to restore the defaults. Validation stays offline.
+
+The endpoint receives the addresses you look up and is trusted for the
+numbers it returns. Each successful custom balance shows its configured
+URL alongside the provider, even with `--quiet`. JSON includes
+`balance.endpoint` for these rows and one top-level `notice` per report.
