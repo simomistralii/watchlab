@@ -261,6 +261,29 @@ def test_key_material_is_refused_unechoed_and_never_sent(
     assert proxy.hosts == [], "refused input must never reach the network"
 
 
+def test_a_watchlist_on_stdin_with_a_phrase_one_word_per_line(tmp_path: Path, proxy: _RefusingProxy) -> None:
+    watchlist = "\n".join(["# my addresses", BTC, *SEED.split(), SOL, ""])
+    result = subprocess.run(
+        [sys.executable, "-I", "-m", "watchlab", "--json", "--retries", "0", "-"],
+        cwd=tmp_path,
+        env=_via(proxy),
+        input=watchlist,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == 1
+    assert "abandon" not in result.stdout + result.stderr
+    rows = json.loads(result.stdout)["results"]
+    _schema_check({"results": rows})
+    assert [row.get("refused", False) for row in rows] == [False, True, False]
+    assert "12-word seed phrase" in rows[1]["reason"]
+    assert all(host.split(":")[0] in ("blockstream.info", "mempool.space", "api.mainnet-beta.solana.com")
+               for host in proxy.hosts)
+
+
 def test_a_batch_with_a_refused_row_still_checks_the_others(tmp_path: Path) -> None:
     result = run("validate", BTC, SEED, SOL, cwd=tmp_path)
     assert result.returncode == 1

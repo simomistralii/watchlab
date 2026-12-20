@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
   rest), numbered, comma-separated or one-word-per-line phrases, 13- and
   25-word phrases, testnet WIF keys, BIP-38 encrypted keys, Casascius mini keys,
   128-character hex keypairs, and Solana keypairs in Base58 or as a byte array.
+- A phrase written one word per line in a watchlist, or typed without quotes
+  on the command line, arrived as twelve one-word inputs that were each
+  echoed back as an invalid address. Runs of twelve or more one-word entries
+  are now joined and refused as one phrase, any list of twelve or more words is
+  refused, and a word-only input that fails validation is never echoed.
 - Text from an endpoint (error bodies, RPC messages) is stripped of control
   characters before it is printed, so an endpoint cannot drive the terminal.
 - Redirects are followed only from https to https, and a response body over
