@@ -186,6 +186,33 @@ def test_urllib_transport_turns_an_http_error_into_a_response(
     assert response.status == 503
 
 
+def test_the_http_error_body_is_read_and_the_response_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import io
+    import urllib.error
+
+    from watchlab import http as http_module
+
+    class Closed(io.BytesIO):
+        closed_on_purpose = False
+
+        def close(self) -> None:
+            self.closed_on_purpose = True
+            super().close()
+
+    fp = Closed(b'{"error": "down"}')
+
+    def fake_urlopen(request, timeout=None):  # type: ignore[no-untyped-def]
+        raise urllib.error.HTTPError(request.full_url, 503, "Service Unavailable", {}, fp)
+
+    monkeypatch.setattr(http_module.urllib.request, "urlopen", fake_urlopen)
+    response = http_module.UrllibTransport().send("GET", "https://example.test/x")
+    assert response.status == 503
+    assert response.body == b'{"error": "down"}'
+    assert fp.closed_on_purpose, "the error response must be closed, not left to the collector"
+
+
 def test_urllib_transport_turns_a_network_error_into_a_transport_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
