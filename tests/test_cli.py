@@ -189,7 +189,10 @@ def test_providers_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["providers", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     chains = {item["chain"] for item in payload["providers"]}
-    assert chains == {"bitcoin", "ethereum", "solana"}
+    from watchlab.chains import ALL_CHAINS
+
+    assert chains == set(ALL_CHAINS)
+    assert {"bitcoin", "ethereum", "bnb", "polygon", "solana"} <= chains
 
 
 def test_balance_quiet_only_suppresses_the_note(offline, capsys):

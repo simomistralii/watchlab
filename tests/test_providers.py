@@ -218,6 +218,8 @@ def test_ethereum_missing_block_number_still_returns_a_balance() -> None:
     def handler(method: str, url: str, body: bytes | None):
         if rpc_method(body) == "eth_blockNumber":
             return json_response({"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "busy"}})
+        if rpc_method(body) == "eth_chainId":
+            return json_response({"jsonrpc": "2.0", "id": 1, "result": "0x1"})
         return json_response({"jsonrpc": "2.0", "id": 1, "result": "0x10"})
 
     provider = EthereumProvider(

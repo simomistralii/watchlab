@@ -17,6 +17,9 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#the-refusal-gate">Refusal gate</a> ·
+  <a href="#chains">Chains</a> ·
+  <a href="#your-own-node">Your own node</a> ·
+  <a href="#history">History</a> ·
   <a href="#reading-balances">Balances</a> ·
   <a href="#performance">Performance</a> ·
   <a href="#testing">Testing</a> ·
@@ -27,9 +30,12 @@
 
 **Read balances of public addresses. No seed phrases, no private keys, no signing, no derivation.**
 
-`watchlab` takes public addresses for Bitcoin, Ethereum and Solana, checks each
-one against its chain's own rules, and reads its balance from public endpoints,
-read-only. A CLI prints a small table; a library API sits underneath it.
+`watchlab` takes public addresses for Bitcoin, Ethereum, BNB Smart Chain,
+Polygon, Arbitrum, Base, OP Mainnet, Avalanche and Solana, checks each one
+against its chain's own rules, and reads its balance and what the chain can say
+about its past straight from nodes: free public nodes by default, or your own
+with `--rpc`. No API keys, no accounts. A CLI prints a small table; a library
+API sits underneath it.
 
 That is the whole tool. It cannot spend, sign, sweep or derive. Paste anything
 key-shaped and it refuses, says why, and sends nothing anywhere.
@@ -40,9 +46,10 @@ key-shaped and it refuses, says why, and sends nothing anywhere.
 
 | | |
 | --- | --- |
-| **Chains** | Bitcoin (P2PKH, P2SH, P2WPKH, P2WSH, P2TR), Ethereum (EIP-55), Solana |
+| **Chains** | Bitcoin (P2PKH, P2SH, P2WPKH, P2WSH, P2TR), seven EVM chains (EIP-55), Solana |
 | **Refuses** | seed phrases in any BIP-39 language and layout, WIF, BIP-38, mini keys, raw hex keys, xprv/xpub, Solana keypairs, keystores, PEM blocks |
-| **Endpoints** | Blockstream and mempool.space (Esplora), publicnode and Cloudflare (JSON-RPC), Solana mainnet-beta |
+| **Reads from** | public nodes with no key or account, each EVM node checked by chain ID; or your own node: Bitcoin Core, any EVM node, any Solana RPC |
+| **History** | Solana: every transaction · EVM: transactions sent and recent token transfers · Bitcoin: your node's coins, or an Esplora index |
 | **Dependencies** | none at runtime: Base58, bech32/bech32m and Keccak-256 are in the package |
 | **Runs on** | Python 3.10 to 3.14, tested in CI on each |
 
@@ -80,16 +87,36 @@ STATUS   CHAIN  KIND  ADDRESS
 refused  -      -     Refused: this looks like a 12-word seed phrase. watchlab only reads balances of public addresses. It never accepts seed phrases, private keys or extended keys, and nothing was sent anywhere.
 ```
 
-The endpoints each chain uses:
+One `0x` address is valid on every EVM chain at once:
+
+```console
+$ watchlab validate --chain bnb 0x9858EfFD232B4033E47d90003D41EC34EcaEda94
+STATUS  CHAIN  KIND     ADDRESS
+ok      bnb    account  0x9858EfFD232B4033E47d90003D41EC34EcaEda94
+```
+
+The public endpoints each chain uses, in the order they are tried:
 
 ```console
 $ watchlab providers
-CHAIN     PROVIDER        ENDPOINT
-bitcoin   blockstream     https://blockstream.info/api
-bitcoin   mempool.space   https://mempool.space/api
-ethereum  publicnode      https://ethereum-rpc.publicnode.com
-ethereum  cloudflare-eth  https://cloudflare-eth.com
-solana    solana-mainnet  https://api.mainnet-beta.solana.com
+CHAIN      PROVIDER              ENDPOINT
+bitcoin    blockstream           https://blockstream.info/api
+bitcoin    mempool.space         https://mempool.space/api
+ethereum   publicnode            https://ethereum-rpc.publicnode.com
+ethereum   cloudflare-eth        https://cloudflare-eth.com
+bnb        bnbchain              https://bsc-dataseed.bnbchain.org
+bnb        publicnode-bsc        https://bsc-rpc.publicnode.com
+polygon    polygon-rpc           https://polygon-rpc.com
+polygon    publicnode-polygon    https://polygon-bor-rpc.publicnode.com
+arbitrum   arbitrum              https://arb1.arbitrum.io/rpc
+arbitrum   publicnode-arbitrum   https://arbitrum-one-rpc.publicnode.com
+base       base                  https://mainnet.base.org
+base       publicnode-base       https://base-rpc.publicnode.com
+optimism   optimism              https://mainnet.optimism.io
+optimism   publicnode-optimism   https://optimism-rpc.publicnode.com
+avalanche  avax                  https://api.avax.network/ext/bc/C/rpc
+avalanche  publicnode-avalanche  https://avalanche-c-chain-rpc.publicnode.com
+solana     solana-mainnet        https://api.mainnet-beta.solana.com
 ```
 
 ## How it works
@@ -108,9 +135,10 @@ flowchart LR
     G -->|"key-shaped"| R["refused<br/>not echoed, nothing sent"]
     G -->|"not a key"| V{"validator<br/>addresses.py"}
     V -->|"bad checksum, testnet,<br/>wrong chain"| X["invalid<br/>reason given"]
-    V -->|"valid mainnet address"| P["providers in order<br/>rate-limited, retried"]
+    V -->|"valid mainnet address"| P["nodes in order: public, or yours via --rpc<br/>EVM chain ID checked, rate-limited, retried"]
     P -->|"one answered"| B["balance<br/>integer base units"]
     P -->|"all failed"| U["unavailable<br/>never a zero"]
+    P -->|"history"| H["items + coverage<br/>says what it did not see"]
 ```
 
 <details>
@@ -119,9 +147,10 @@ flowchart LR
 | Module | What it does |
 | --- | --- |
 | `watchlab.guard` | the refusal gate: runs first, on every input, in the library and the CLI |
-| `watchlab.addresses` | Bitcoin, Ethereum and Solana validation, and chain detection |
+| `watchlab.chains` | the chain table: family, unit, chain ID and public endpoints of every chain |
+| `watchlab.addresses` | Bitcoin, EVM and Solana validation, and chain detection |
 | `watchlab.base58`, `bech32`, `keccak` | the encodings and the hash, on the standard library |
-| `watchlab.providers` | one class per endpoint type: parse one answer, or raise |
+| `watchlab.providers` | Esplora, Bitcoin Core, EVM JSON-RPC and Solana RPC: balances and history, or an error |
 | `watchlab.http` | timeouts, per-host rate limit, bounded retries, https-only redirects, a 1 MiB cap |
 | `watchlab.client` | provider order, fallback, cache, one `Lookup` per input |
 | `watchlab.cli` | table or JSON, exit codes, no policy of its own |
@@ -129,6 +158,78 @@ flowchart LR
 `docs/architecture.md` covers the layers and the injectable seams.
 
 </details>
+
+## Chains
+
+Every row is read from `watchlab/chains.py` by `tools/figures.py`, so this
+table cannot drift from the code. Every default endpoint is a public node (or,
+for Bitcoin, a public Esplora index) that needs no key and no account.
+
+<!-- chains:start -->
+| Chain | Unit | Chain ID | Public endpoints | History |
+| --- | --- | --- | --- | --- |
+| Bitcoin | BTC | - | `blockstream.info`, `mempool.space` | your node: the coins it holds now · Esplora: every transaction (an indexer) |
+| Ethereum | ETH | 1 | `ethereum-rpc.publicnode.com`, `cloudflare-eth.com` | transactions sent (exact) · token transfers in a recent block window |
+| BNB Smart Chain (`bnb`) | BNB | 56 | `bsc-dataseed.bnbchain.org`, `bsc-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| Polygon PoS (`polygon`) | POL | 137 | `polygon-rpc.com`, `polygon-bor-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| Arbitrum One (`arbitrum`) | ETH | 42161 | `arb1.arbitrum.io`, `arbitrum-one-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| Base | ETH | 8453 | `mainnet.base.org`, `base-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| OP Mainnet (`optimism`) | ETH | 10 | `mainnet.optimism.io`, `optimism-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| Avalanche C-Chain (`avalanche`) | AVAX | 43114 | `api.avax.network`, `avalanche-c-chain-rpc.publicnode.com` | transactions sent (exact) · token transfers in a recent block window |
+| Solana | SOL | - | `api.mainnet-beta.solana.com` | every transaction, from the node's own index |
+<!-- chains:end -->
+
+`--chain` takes one chain, a comma list, an alias (`bsc`, `matic`, `arb`, `op`,
+`avax`, `btc`, `eth`, `sol`) or a group: `evm` for every EVM chain and `all` for
+everything. Each address is read on the listed chains of its own kind, so
+`watchlab --chain evm 0x...` prints one row per EVM chain.
+
+Before an EVM endpoint's answer is believed, watchlab asks it for its chain ID
+(`eth_chainId`) and refuses it if that is not the chain it was asked about. A
+public endpoint that changes what it serves, or a `--rpc` pointed at the wrong
+node, gives an error instead of another chain's number.
+
+## Your own node
+
+`--rpc CHAIN=URL` replaces a chain's public endpoints with a node you run, so
+nothing goes through anyone else's service. It can be repeated, one per chain.
+
+```text
+$ watchlab --rpc "bitcoin=http://$(cat ~/.bitcoin/.cookie)@127.0.0.1:8332" bc1q...
+$ watchlab --rpc bnb=http://127.0.0.1:8545 --chain bnb 0x...
+$ watchlab history --rpc solana=http://127.0.0.1:8899 7xKX...
+```
+
+| Chain | What `--rpc` takes | How watchlab asks it |
+| --- | --- | --- |
+| Bitcoin | a Bitcoin Core RPC URL, with `user:password@` or the cookie file's `__cookie__:...@` | `scantxoutset` over your node's own UTXO set: no address index, no wallet, works on a pruned node; a scan takes tens of seconds to a few minutes, so it is allowed 600 |
+| Bitcoin | `esplora+URL` for an Esplora or electrs you run | the same Esplora calls as the public default |
+| EVM chains | any Ethereum JSON-RPC URL (Geth, Erigon, Nethermind, Reth, bsc, bor, ...) | `eth_chainId`, `eth_getBalance`, `eth_getTransactionCount`, `eth_getLogs` |
+| Solana | any Solana JSON-RPC URL | `getBalance`, `getSignaturesForAddress`, `getTransaction` |
+
+The password is moved out of the URL into an `Authorization` header and is
+never printed, not even in an error. It is still on your command line, where
+other users of the machine can see it in the process list; the cookie file is
+the safer choice on a shared machine.
+
+## History
+
+`watchlab history ADDRESS` reports what the chain's nodes can say about an
+address's past, and says in a `covers:` line how much of it that is. It never
+calls a partial answer complete.
+
+| Chain | What you get | Why it stops there |
+| --- | --- | --- |
+| Solana | every transaction, newest first, with time and status; `--details` adds this address's SOL change in each (one request per transaction) | nothing: Solana nodes keep an index from address to transactions |
+| EVM chains | the exact number of transactions the address has **sent**, and every ERC-20 and ERC-721 transfer in or out over the last `--blocks` blocks (default 5,000) | an Ethereum node keeps no index from an address to its transactions; plain ETH/BNB/POL transfers leave no log, so no standard node call can list them without reading every block; the line says so |
+| Bitcoin, your node | the coins the address holds right now, one row per unspent output | spent outputs are not in the UTXO set; only an address index (Esplora, electrs, Fulcrum) has them |
+| Bitcoin, default | every transaction, received and sent, from the public Esplora index | it is an indexer, not your node, and the output says `source: indexer` |
+
+If a node refuses a wide `eth_getLogs` range, watchlab narrows the window and
+says how far it got. Token amounts are in the token's own base units, marked
+`(raw)`, because a token's decimals live in its contract, not in the log.
+
+`--json` output follows [docs/history-schema.json](docs/history-schema.json).
 
 ## The refusal gate
 
@@ -189,7 +290,8 @@ endpoints goes to stderr, so the table on stdout stays easy to parse.
 | --- | --- |
 | `--file PATH` | append a UTF-8 watchlist after positional addresses; `--file -` or a bare `-` reads standard input |
 | `--json` | machine-readable output, following [docs/schema.json](docs/schema.json) |
-| `--chain {bitcoin,ethereum,solana}` | require a chain instead of detecting it |
+| `--chain CHAINS` | chains to read: one, a comma list, an alias, `evm` or `all` |
+| `--rpc CHAIN=URL` | read that chain from your own node (repeatable) |
 | `--provider NAME` | use only one provider (see `watchlab providers`) |
 | `--timeout SECONDS` | per-request timeout, more than 0, default 10 |
 | `--retries N` | retries for transient failures, 0 to 10, default 2 |
@@ -238,8 +340,10 @@ for item in client.balances(["0x9858EfFD232B4033E47d90003D41EC34EcaEda94", "nope
 The client raises `KeyMaterialRefused` for key-shaped input, `InvalidAddress`
 for a bad address and `BalanceUnavailable` when every provider fails. The batch
 form returns a `Lookup` per input instead of raising, so one bad row does not
-sink the table. `Client(endpoints=...)` points a chain at your own Esplora or
-JSON-RPC endpoint.
+sink the table. `Client(endpoints={"bnb": [("mine", "http://127.0.0.1:8545")]})`
+points a chain at your own node (`core+URL` for a Bitcoin Core node), and
+`client.history(address, chain="solana")` returns a `History` with its items,
+its `source` and its `coverage`.
 
 </details>
 
@@ -249,7 +353,7 @@ JSON-RPC endpoint.
 | Chain | Accepted |
 | --- | --- |
 | Bitcoin | P2PKH and P2SH (Base58Check), P2WPKH and P2WSH (bech32), P2TR (bech32m) |
-| Ethereum | 40 hex characters, EIP-55 checksum verified when mixed case |
+| EVM chains | 40 hex characters, EIP-55 checksum verified when mixed case; one address is valid on all of them |
 | Solana | Base58 of exactly 32 bytes |
 
 The details, including which witness versions are refused and why the checksum
@@ -323,7 +427,7 @@ the code and the workflows, and Dependabot keeps the actions current.
 | [`docs/addresses.md`](docs/addresses.md) | every address rule, and why the checksum constant must match the witness version |
 | [`docs/providers.md`](docs/providers.md) | endpoints, units, rate limits, retries, and what an endpoint is trusted with |
 | [`docs/architecture.md`](docs/architecture.md) | the layers, the injectable seams, and why there are no dependencies |
-| [`docs/schema.json`](docs/schema.json) | the JSON Schema for `--json` output |
+| [`docs/schema.json`](docs/schema.json), [`docs/history-schema.json`](docs/history-schema.json) | the JSON Schemas for `--json` output |
 | [`tools/bench.py`](tools/bench.py), [`tools/figures.py`](tools/figures.py) | the timings and figures on this page, and how to regenerate them |
 | [`CHANGELOG.md`](CHANGELOG.md), [`SECURITY.md`](SECURITY.md) | what changed, how to report a problem |
 

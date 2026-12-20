@@ -23,6 +23,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
@@ -64,7 +65,7 @@ class HttpError(Exception):
         self.body = body
         self.retry_after = retry_after
         detail = printable(body, 200)
-        message = f"HTTP {status} from {urlsplit(url).netloc or url}"
+        message = f"HTTP {status} from {urlsplit(url).netloc.rpartition('@')[2] or 'endpoint'}"
         if detail:
             message = f"{message}: {detail}"
         super().__init__(message)
@@ -237,13 +238,14 @@ class HttpClient:
         *,
         headers: Mapping[str, str] | None = None,
         body: bytes | None = None,
+        timeout: float | None = None,
     ) -> Response:
-        host = urlsplit(url).netloc or url
+        host = urlsplit(url).netloc.rpartition("@")[2] or url
         for attempt in range(self.max_retries + 1):
             self.limiter.wait(host)
             try:
                 response = self.transport.send(
-                    method, url, headers=headers, body=body, timeout=self.timeout
+                    method, url, headers=headers, body=body, timeout=timeout or self.timeout
                 )
             except TransportError:
                 if attempt == self.max_retries:
@@ -273,16 +275,24 @@ class HttpClient:
         payload: bytes,
         *,
         headers: Mapping[str, str] | None = None,
+        timeout: float | None = None,
+        exact: bool = False,
     ) -> Any:
+        """POST JSON and decode the answer. ``exact`` reads JSON numbers with a
+        fraction as ``Decimal``, for nodes (Bitcoin Core) that send amounts that way."""
         merged = {"Content-Type": "application/json"}
         merged.update(headers or {})
-        return self._decode(self.request("POST", url, headers=merged, body=payload))
+        response = self.request("POST", url, headers=merged, body=payload, timeout=timeout)
+        return self._decode(response, exact=exact)
 
     @staticmethod
-    def _decode(response: Response) -> Any:
+    def _decode(response: Response, *, exact: bool = False) -> Any:
         if not response.body:
-            raise JsonError(f"empty response from {urlsplit(response.url).netloc or 'endpoint'}")
+            host = urlsplit(response.url).netloc.rpartition("@")[2]
+            raise JsonError(f"empty response from {host or 'endpoint'}")
         try:
+            if exact:
+                return json.loads(response.body.decode("utf-8"), parse_float=Decimal)
             return json.loads(response.body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise JsonError(f"endpoint returned invalid JSON: {exc}") from exc

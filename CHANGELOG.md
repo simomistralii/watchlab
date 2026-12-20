@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added: more chains, your own node, history
+
+- Seven EVM chains from one table (`src/watchlab/chains.py`): Ethereum, BNB
+  Smart Chain, Polygon PoS, Arbitrum One, Base, OP Mainnet and Avalanche
+  C-Chain, each with two free public JSON-RPC endpoints. `--chain` takes a
+  comma list, aliases, `evm` or `all`, and one `0x` address is read on every
+  chain listed.
+- Every EVM endpoint is asked for its chain ID before its answer is used, and
+  refused if it serves another chain.
+- `--rpc CHAIN=URL` reads a chain from your own node: Bitcoin Core (through
+  `scantxoutset`, no address index or wallet needed), any EVM node, any Solana
+  RPC, or an Esplora you run (`esplora+URL`). Passwords in the URL go into an
+  `Authorization` header and are never printed.
+- `watchlab history ADDRESS`: every Solana transaction; on EVM chains the
+  exact count of transactions sent and the ERC-20/ERC-721 transfers in a recent
+  block window; on Bitcoin your node's unspent outputs or the Esplora
+  transaction list. Each answer says where it came from and what it covers, and
+  its JSON follows `docs/history-schema.json`.
+
 ### Security
 
 - The refusal gate now refuses key material that used to pass it and then be

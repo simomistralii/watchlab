@@ -10,6 +10,11 @@ Each chain is validated by its own rules, not by shape alone:
 * Solana: Base58 of exactly 32 bytes. There is no checksum, so a mistyped
   address is a valid address; that is a property of Solana, not a bug here.
 
+Ethereum, BNB Smart Chain, Polygon, Arbitrum, Base, OP Mainnet and Avalanche's
+C-Chain share one address format, so a ``0x`` address is valid on all of them
+at once. Detection reports it as Ethereum; asking for another EVM chain by name
+returns the same address on that chain.
+
 Testnet and regtest addresses are refused with an explicit message rather than
 silently looked up on mainnet.
 """
@@ -18,13 +23,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import base58, bech32
+from . import base58, bech32, chains
 from .keccak import keccak_256
 
 BITCOIN = "bitcoin"
 ETHEREUM = "ethereum"
 SOLANA = "solana"
-CHAINS = (BITCOIN, ETHEREUM, SOLANA)
+CHAINS = chains.ALL_CHAINS
 
 MAINNET = "mainnet"
 
@@ -184,15 +189,24 @@ def detect(text: str) -> Address:
             ) from None
 
 
+def family(chain: str) -> str:
+    """The address family of a chain: bitcoin, evm or solana."""
+    return chains.spec(chain).family
+
+
 def validate(text: str, chain: str | None = None) -> Address:
-    """Validate ``text``, optionally requiring a specific chain."""
+    """Validate ``text``, optionally requiring a specific chain.
+
+    An EVM address is valid on every EVM chain, so asking for ``bnb`` with a
+    ``0x`` address returns that address on BNB Smart Chain.
+    """
     address = detect(text)
     if chain is not None:
-        wanted = chain.strip().lower()
-        if wanted not in CHAINS:
+        wanted = chains.canonical(chain)
+        if wanted is None:
             raise InvalidAddress(f"unknown chain {chain!r}; expected one of {', '.join(CHAINS)}")
+        if family(address.chain) != family(wanted):
+            raise InvalidAddress(f"address is {address.chain}, not {wanted}")
         if address.chain != wanted:
-            raise InvalidAddress(
-                f"address is {address.chain}, not {wanted}"
-            )
+            address = Address(address.value, wanted, address.kind, address.network)
     return address

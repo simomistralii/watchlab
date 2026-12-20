@@ -7,39 +7,57 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .addresses import CHAINS, Address, validate
+from . import chains as chain_table
+from .addresses import CHAINS, Address, InvalidAddress, family, validate
 from .cache import TTLCache
 from .guard import KeyMaterialRefused, assert_no_key_material, shown
 from .http import HttpClient, RateLimiter, Transport
 from .providers import (
-    DEFAULT_BITCOIN_ENDPOINTS,
-    DEFAULT_ETHEREUM_ENDPOINTS,
-    DEFAULT_SOLANA_ENDPOINTS,
     Balance,
+    BitcoinCoreProvider,
     EsploraProvider,
-    EthereumProvider,
+    EvmProvider,
+    History,
     Provider,
     ProviderError,
     SolanaProvider,
 )
+from .providers.bitcoin import split_credentials
 
 Endpoints = Mapping[str, Sequence[tuple[str, str]]]
 
 DEFAULT_ENDPOINTS: dict[str, Sequence[tuple[str, str]]] = {
-    "bitcoin": DEFAULT_BITCOIN_ENDPOINTS,
-    "ethereum": DEFAULT_ETHEREUM_ENDPOINTS,
-    "solana": DEFAULT_SOLANA_ENDPOINTS,
+    spec.name: spec.endpoints for spec in chain_table.CHAIN_SPECS
 }
+
+# A Bitcoin endpoint is Esplora unless its URL says it is a Bitcoin Core node.
+CORE_PREFIX = "core+"
+ESPLORA_PREFIX = "esplora+"
 
 
 class BalanceUnavailable(Exception):
     """Every provider for this chain failed. ``errors`` says how each one failed."""
 
-    def __init__(self, address: str, errors: Sequence[str]) -> None:
+    def __init__(self, address: str, errors: Sequence[str], *, what: str = "balance") -> None:
         self.address = address
         self.errors = list(errors)
         detail = "; ".join(self.errors) if self.errors else "no provider is configured"
-        super().__init__(f"no provider reported a balance for {address}: {detail}")
+        article = "an" if what[0] in "aeiou" else "a"
+        super().__init__(f"no provider reported {article} {what} for {address}: {detail}")
+
+
+def _chain_list(chain: str | Sequence[str] | None) -> list[str] | None:
+    if chain is None:
+        return None
+    if isinstance(chain, str):
+        try:
+            return chain_table.expand(chain)
+        except ValueError as exc:
+            raise InvalidAddress(str(exc)) from None
+    names: list[str] = []
+    for item in chain:
+        names.extend(chain_table.expand(item))
+    return [name for name in CHAINS if name in names]
 
 
 @dataclass(frozen=True)
@@ -75,18 +93,28 @@ class Lookup:
         return payload
 
 
+def _provider(chain: str, name: str, url: str, http: HttpClient) -> Provider:
+    spec = chain_table.SPECS[chain]
+    if spec.family == chain_table.BITCOIN_FAMILY:
+        if url.startswith(CORE_PREFIX):
+            return BitcoinCoreProvider(name, url.removeprefix(CORE_PREFIX), http)
+        return EsploraProvider(name, url.removeprefix(ESPLORA_PREFIX), http)
+    clean, headers = split_credentials(url)
+    if spec.family == chain_table.EVM_FAMILY:
+        return EvmProvider(name, clean, http, spec, headers=headers or None)
+    return SolanaProvider(name, clean, http, spec, headers=headers or None)
+
+
 def _build_providers(http: HttpClient, endpoints: Endpoints) -> dict[str, list[Provider]]:
     merged: dict[str, Sequence[tuple[str, str]]] = dict(DEFAULT_ENDPOINTS)
-    merged.update(endpoints)
-
-    providers: dict[str, list[Provider]] = {chain: [] for chain in CHAINS}
-    for name, base in merged.get("bitcoin", ()):
-        providers["bitcoin"].append(EsploraProvider(name, base, http))
-    for name, url in merged.get("ethereum", ()):
-        providers["ethereum"].append(EthereumProvider(name, url, http))
-    for name, url in merged.get("solana", ()):
-        providers["solana"].append(SolanaProvider(name, url, http))
-    return providers
+    for chain, items in endpoints.items():
+        name = chain_table.canonical(chain)
+        if name is None:
+            raise ValueError(f"unknown chain {chain!r} in endpoints")
+        merged[name] = items
+    return {
+        chain: [_provider(chain, name, url, http) for name, url in merged.get(chain, ())] for chain in CHAINS
+    }
 
 
 class Client:
@@ -172,20 +200,27 @@ class Client:
         self,
         texts: Iterable[str],
         *,
-        chain: str | None = None,
+        chain: str | Sequence[str] | None = None,
         provider: str | None = None,
         use_cache: bool = True,
     ) -> list[Lookup]:
         """Look up many addresses, turning every failure into a row rather than an exception.
 
+        ``chain`` may name several chains (``["bnb", "polygon"]``, or
+        ``"evm"``/``"all"`` through :func:`watchlab.chains.expand`): each
+        address is then looked up on every listed chain of its own family, one
+        row per chain, so one ``0x`` address can be read on every EVM chain.
+
         A refused or invalid address never reaches a provider, and a provider
         failure is reported as an error row. No path here produces a zero
         balance for a lookup that did not succeed.
         """
+        wanted = _chain_list(chain)
         results: list[Lookup] = []
         for text in texts:
             try:
-                address = self.address(text, chain=chain)
+                assert_no_key_material(text)
+                detected = validate(text)
             except KeyMaterialRefused as exc:
                 results.append(Lookup(input=text, error=str(exc), refused=True))
                 continue
@@ -193,12 +228,58 @@ class Client:
                 results.append(Lookup(input=text, error=str(exc)))
                 continue
 
-            try:
-                balance = self.balance(
-                    text, chain=chain, provider=provider, use_cache=use_cache
-                )
-            except (BalanceUnavailable, ValueError) as exc:
-                results.append(Lookup(input=text, address=address, error=str(exc)))
+            targets = [detected.chain] if wanted is None else [
+                name for name in wanted if family(name) == family(detected.chain)
+            ]
+            if not targets:
+                listed = ", ".join(wanted or ())
+                results.append(Lookup(input=text, error=f"address is {detected.chain}, not {listed}"))
                 continue
-            results.append(Lookup(input=text, address=address, balance=balance))
+            for target in targets:
+                address = validate(text, target)
+                try:
+                    balance = self.balance(text, chain=target, provider=provider, use_cache=use_cache)
+                except (BalanceUnavailable, ValueError) as exc:
+                    results.append(Lookup(input=text, address=address, error=str(exc)))
+                    continue
+                results.append(Lookup(input=text, address=address, balance=balance))
         return results
+
+    def history(
+        self,
+        text: str,
+        *,
+        chain: str | None = None,
+        provider: str | None = None,
+        limit: int = 25,
+        blocks: int = 5_000,
+        details: bool = False,
+    ) -> History:
+        """What the chain's providers can say about an address's past, from the first that answers.
+
+        The result always says where it came from (``source``: your node, a
+        public node or an address index) and how much it covers. Nothing here
+        claims a complete history unless the source says it is complete.
+        """
+        address = self.address(text, chain=chain)
+        candidates = self._providers.get(address.chain, [])
+        if provider is not None:
+            candidates = [item for item in candidates if item.name == provider]
+            if not candidates:
+                available = ", ".join(item.name for item in self._providers.get(address.chain, []))
+                raise ValueError(
+                    f"no provider named {provider!r} for {address.chain}; available: {available}"
+                )
+        errors: list[str] = []
+        for candidate in candidates:
+            try:
+                if isinstance(candidate, EvmProvider):
+                    return candidate.history(address, limit=limit, blocks=blocks)
+                if isinstance(candidate, SolanaProvider):
+                    return candidate.history(address, limit=limit, details=details)
+                if isinstance(candidate, (EsploraProvider, BitcoinCoreProvider)):
+                    return candidate.history(address, limit=limit)
+            except ProviderError as exc:
+                errors.append(str(exc))
+                continue
+        raise BalanceUnavailable(address.value, errors, what="history")

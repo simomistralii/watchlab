@@ -292,10 +292,16 @@ def _esplora(payload: object) -> EsploraProvider:
 
 
 def _rpc(provider: type, payload: object) -> EthereumProvider | SolanaProvider:
+    """Answer every call with ``payload``, except the chain-ID check, which says mainnet."""
+    from support import rpc_method
+
+    def answer(method: str, url: str, body: bytes | None) -> object:
+        if rpc_method(body) == "eth_chainId":
+            return json_response({"jsonrpc": "2.0", "id": 1, "result": "0x1"})
+        return json_response(payload)
+
     clock = FakeClock()
-    http = HttpClient(
-        FakeTransport(lambda m, u, b: json_response(payload)), limiter=no_limit(clock), sleep=clock.sleep
-    )
+    http = HttpClient(FakeTransport(answer), limiter=no_limit(clock), sleep=clock.sleep)  # type: ignore[arg-type]
     return provider("rpc", "https://rpc.example", http)  # type: ignore[no-any-return]
 
 
@@ -335,8 +341,15 @@ def test_ethereum_accepts_only_a_0x_hex_quantity(result: object) -> None:
 
 
 def test_ethereum_reads_a_valid_quantity() -> None:
-    provider = _rpc(EthereumProvider, {"jsonrpc": "2.0", "id": 1, "result": "0xDE0B6B3A7640000"})
-    assert provider.fetch(ETH).formatted == "1"
+    from support import rpc_method
+
+    def answer(method: str, url: str, body: bytes | None) -> object:
+        result = "0x1" if rpc_method(body) == "eth_chainId" else "0xDE0B6B3A7640000"
+        return json_response({"jsonrpc": "2.0", "id": 1, "result": result})
+
+    clock = FakeClock()
+    http = HttpClient(FakeTransport(answer), limiter=no_limit(clock), sleep=clock.sleep)  # type: ignore[arg-type]
+    assert EthereumProvider("rpc", "https://rpc.example", http).fetch(ETH).formatted == "1"
 
 
 @pytest.mark.parametrize("value", [True, -1, 1.5, "5", None])

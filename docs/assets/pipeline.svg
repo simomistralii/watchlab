@@ -1,71 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1306" height="440" viewBox="0 0 1306 440" role="img" aria-label="The watchlab pipeline: refusal gate, validator, providers, output">
+<svg xmlns="http://www.w3.org/2000/svg" width="1442" height="461" viewBox="0 0 1442 461" role="img" aria-label="The watchlab pipeline: refusal gate, validator, providers, output">
 <title>The watchlab pipeline: refusal gate, validator, providers, output</title>
 <style>@keyframes dash{to{stroke-dashoffset:-36}}.wire{stroke-dasharray:4 14;animation:dash 1.5s linear infinite}@media (prefers-reduced-motion: reduce){.wire{animation:none}}</style>
-<rect width="1306" height="440" rx="16" fill="#0b1020"/>
+<rect width="1442" height="461" rx="16" fill="#0b1020"/>
 <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <text x="36" y="44" font-size="21" fill="#e8eefc" font-weight="700">From a pasted string to a balance</text>
 <text x="36" y="68" font-size="13" fill="#8d9bbd">Each column is read from the package. Nothing reaches column 03 until columns 01 and 02 say yes.</text>
 </g>
-<rect x="36" y="96" width="286" height="268" rx="12" fill="#111a30" stroke="#ff5c7a" stroke-opacity=".55"/>
-<rect x="36" y="96" width="286" height="4" rx="2" fill="#ff5c7a"/>
+<rect x="36" y="96" width="320" height="289" rx="12" fill="#111a30" stroke="#ff5c7a" stroke-opacity=".55"/>
+<rect x="36" y="96" width="320" height="4" rx="2" fill="#ff5c7a"/>
 <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <text x="52" y="126" font-size="12" fill="#ff5c7a" font-weight="700">01</text>
 <text x="80" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">REFUSAL GATE</text>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
-<text x="52" y="154" font-size="12" fill="#e8eefc">12-word seed phrase</text>
-<text x="52" y="175" font-size="12" fill="#e8eefc">64-character raw private key</text>
-<text x="52" y="196" font-size="12" fill="#e8eefc">BIP-38 encrypted private key</text>
-<text x="52" y="217" font-size="12" fill="#e8eefc">PEM or OpenSSH key block</text>
-<text x="52" y="238" font-size="12" fill="#e8eefc">Solana secret key</text>
-<text x="52" y="259" font-size="12" fill="#e8eefc">Wallet Import Format private key</text>
-<text x="52" y="280" font-size="12" fill="#e8eefc">encrypted keystore file</text>
-<text x="52" y="301" font-size="12" fill="#e8eefc">extended key</text>
-<text x="52" y="322" font-size="12" fill="#e8eefc">key written as a byte array</text>
-<text x="52" y="343" font-size="12" fill="#e8eefc">mini private key</text>
+<text x="52" y="154" font-size="12" fill="#e8eefc" style="white-space:pre">12-word seed phrase</text>
+<text x="52" y="175" font-size="12" fill="#e8eefc" style="white-space:pre">64-character raw private key</text>
+<text x="52" y="196" font-size="12" fill="#e8eefc" style="white-space:pre">BIP-38 encrypted private key</text>
+<text x="52" y="217" font-size="12" fill="#e8eefc" style="white-space:pre">PEM or OpenSSH key block</text>
+<text x="52" y="238" font-size="12" fill="#e8eefc" style="white-space:pre">Solana secret key</text>
+<text x="52" y="259" font-size="12" fill="#e8eefc" style="white-space:pre">Wallet Import Format private key</text>
+<text x="52" y="280" font-size="12" fill="#e8eefc" style="white-space:pre">encrypted keystore file</text>
+<text x="52" y="301" font-size="12" fill="#e8eefc" style="white-space:pre">extended key</text>
+<text x="52" y="322" font-size="12" fill="#e8eefc" style="white-space:pre">key written as a byte array</text>
+<text x="52" y="343" font-size="12" fill="#e8eefc" style="white-space:pre">mini private key</text>
 </g>
-<rect x="352" y="96" width="286" height="268" rx="12" fill="#111a30" stroke="#4c8dff" stroke-opacity=".55"/>
-<rect x="352" y="96" width="286" height="4" rx="2" fill="#4c8dff"/>
+<rect x="386" y="96" width="320" height="289" rx="12" fill="#111a30" stroke="#4c8dff" stroke-opacity=".55"/>
+<rect x="386" y="96" width="320" height="4" rx="2" fill="#4c8dff"/>
 <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<text x="368" y="126" font-size="12" fill="#4c8dff" font-weight="700">02</text>
-<text x="396" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">VALIDATOR</text>
+<text x="402" y="126" font-size="12" fill="#4c8dff" font-weight="700">02</text>
+<text x="430" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">VALIDATOR</text>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
-<text x="368" y="154" font-size="12" fill="#e8eefc">bitcoin p2pkh</text>
-<text x="368" y="175" font-size="12" fill="#e8eefc">bitcoin p2sh</text>
-<text x="368" y="196" font-size="12" fill="#e8eefc">bitcoin p2wpkh</text>
-<text x="368" y="217" font-size="12" fill="#e8eefc">bitcoin p2wsh</text>
-<text x="368" y="238" font-size="12" fill="#e8eefc">bitcoin p2tr</text>
-<text x="368" y="259" font-size="12" fill="#e8eefc">ethereum account · EIP-55</text>
-<text x="368" y="280" font-size="12" fill="#e8eefc">solana ed25519</text>
+<text x="402" y="154" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin p2pkh</text>
+<text x="402" y="175" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin p2sh</text>
+<text x="402" y="196" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin p2wpkh</text>
+<text x="402" y="217" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin p2wsh</text>
+<text x="402" y="238" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin p2tr</text>
+<text x="402" y="259" font-size="12" fill="#e8eefc" style="white-space:pre">0x account · EIP-55, valid on</text>
+<text x="402" y="280" font-size="12" fill="#e8eefc" style="white-space:pre">  ethereum, bnb, polygon</text>
+<text x="402" y="301" font-size="12" fill="#e8eefc" style="white-space:pre">  arbitrum, base, optimism</text>
+<text x="402" y="322" font-size="12" fill="#e8eefc" style="white-space:pre">  avalanche</text>
+<text x="402" y="343" font-size="12" fill="#e8eefc" style="white-space:pre">solana ed25519</text>
 </g>
-<path class="wire" d="M324 230H348" stroke="#4c8dff" stroke-width="2.5"/>
-<rect x="668" y="96" width="286" height="268" rx="12" fill="#111a30" stroke="#9b6bff" stroke-opacity=".55"/>
-<rect x="668" y="96" width="286" height="4" rx="2" fill="#9b6bff"/>
+<path class="wire" d="M358 240.5H382" stroke="#4c8dff" stroke-width="2.5"/>
+<rect x="736" y="96" width="320" height="289" rx="12" fill="#111a30" stroke="#9b6bff" stroke-opacity=".55"/>
+<rect x="736" y="96" width="320" height="4" rx="2" fill="#9b6bff"/>
 <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<text x="684" y="126" font-size="12" fill="#9b6bff" font-weight="700">03</text>
-<text x="712" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">PROVIDERS</text>
+<text x="752" y="126" font-size="12" fill="#9b6bff" font-weight="700">03</text>
+<text x="780" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">NODES</text>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
-<text x="684" y="154" font-size="12" fill="#e8eefc">btc · blockstream.info</text>
-<text x="684" y="175" font-size="12" fill="#e8eefc">btc · mempool.space</text>
-<text x="684" y="196" font-size="12" fill="#e8eefc">eth · ethereum-rpc.publicnode.com</text>
-<text x="684" y="217" font-size="12" fill="#e8eefc">eth · cloudflare-eth.com</text>
-<text x="684" y="238" font-size="12" fill="#e8eefc">sol · api.mainnet-beta.solana.com</text>
+<text x="752" y="154" font-size="12" fill="#e8eefc" style="white-space:pre">bitcoin   blockstream.info +1</text>
+<text x="752" y="175" font-size="12" fill="#e8eefc" style="white-space:pre">ethereum  ethereum-rpc.publicnode.com +1</text>
+<text x="752" y="196" font-size="12" fill="#e8eefc" style="white-space:pre">bnb       bsc-dataseed.bnbchain.org +1</text>
+<text x="752" y="217" font-size="12" fill="#e8eefc" style="white-space:pre">polygon   polygon-rpc.com +1</text>
+<text x="752" y="238" font-size="12" fill="#e8eefc" style="white-space:pre">arbitrum  arb1.arbitrum.io +1</text>
+<text x="752" y="259" font-size="12" fill="#e8eefc" style="white-space:pre">base      mainnet.base.org +1</text>
+<text x="752" y="280" font-size="12" fill="#e8eefc" style="white-space:pre">optimism  mainnet.optimism.io +1</text>
+<text x="752" y="301" font-size="12" fill="#e8eefc" style="white-space:pre">avalanche api.avax.network +1</text>
+<text x="752" y="322" font-size="12" fill="#e8eefc" style="white-space:pre">solana    api.mainnet-beta.solana.com</text>
+<text x="752" y="343" font-size="12" fill="#e8eefc" style="white-space:pre"></text>
+<text x="752" y="364" font-size="12" fill="#e8eefc" style="white-space:pre">--rpc CHAIN=URL: your own node</text>
 </g>
-<path class="wire" d="M640 230H664" stroke="#9b6bff" stroke-width="2.5"/>
-<rect x="984" y="96" width="286" height="268" rx="12" fill="#111a30" stroke="#3ddc97" stroke-opacity=".55"/>
-<rect x="984" y="96" width="286" height="4" rx="2" fill="#3ddc97"/>
+<path class="wire" d="M708 240.5H732" stroke="#9b6bff" stroke-width="2.5"/>
+<rect x="1086" y="96" width="320" height="289" rx="12" fill="#111a30" stroke="#3ddc97" stroke-opacity=".55"/>
+<rect x="1086" y="96" width="320" height="4" rx="2" fill="#3ddc97"/>
 <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-<text x="1000" y="126" font-size="12" fill="#3ddc97" font-weight="700">04</text>
-<text x="1028" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">OUTPUT</text>
+<text x="1102" y="126" font-size="12" fill="#3ddc97" font-weight="700">04</text>
+<text x="1130" y="126" font-size="13" fill="#e8eefc" font-weight="700" letter-spacing="1.5">OUTPUT</text>
 </g>
 <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">
-<text x="1000" y="154" font-size="12" fill="#e8eefc">table on stdout</text>
-<text x="1000" y="175" font-size="12" fill="#e8eefc">JSON (docs/schema.json)</text>
-<text x="1000" y="196" font-size="12" fill="#e8eefc">note on stderr</text>
-<text x="1000" y="217" font-size="12" fill="#e8eefc">exit 0 · 1 · 2</text>
+<text x="1102" y="154" font-size="12" fill="#e8eefc" style="white-space:pre">balance table on stdout</text>
+<text x="1102" y="175" font-size="12" fill="#e8eefc" style="white-space:pre">history with its coverage</text>
+<text x="1102" y="196" font-size="12" fill="#e8eefc" style="white-space:pre">JSON (docs/*schema.json)</text>
+<text x="1102" y="217" font-size="12" fill="#e8eefc" style="white-space:pre">note on stderr</text>
+<text x="1102" y="238" font-size="12" fill="#e8eefc" style="white-space:pre">exit 0 · 1 · 2</text>
 </g>
-<path class="wire" d="M956 230H980" stroke="#3ddc97" stroke-width="2.5"/>
-<text x="36" y="418" font-size="12" fill="#8d9bbd" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">10 refusals · 7 address kinds · 5 endpoints · drawn by tools/figures.py</text>
+<path class="wire" d="M1058 240.5H1082" stroke="#3ddc97" stroke-width="2.5"/>
+<text x="36" y="439" font-size="12" fill="#8d9bbd" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">10 refusals · 9 chains · 17 public endpoints · drawn by tools/figures.py</text>
 </svg>

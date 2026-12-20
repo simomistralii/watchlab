@@ -121,3 +121,84 @@ class Provider(Protocol):
     chain: str
 
     def fetch(self, address: Address) -> Balance: ...
+
+
+def iso_time(seconds: Any) -> str | None:
+    """A Unix time from an endpoint as ISO 8601 UTC, or None if it is not a time."""
+    if type(seconds) is not int or seconds < 0:
+        return None
+    try:
+        moment = datetime.fromtimestamp(seconds, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return moment.isoformat().replace("+00:00", "Z")
+
+
+@dataclass(frozen=True)
+class HistoryItem:
+    """One thing that happened to an address, as one source reported it.
+
+    ``amount`` is the change for this address in base units when the source
+    says it (negative for money out), or None when it does not. ``token`` is the
+    contract address for a token transfer, None for the native coin.
+    """
+
+    ref: str
+    kind: str
+    time: str | None = None
+    block: int | None = None
+    amount: int | None = None
+    token: str | None = None
+    counterparty: str | None = None
+    status: str = "ok"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ref": self.ref,
+            "kind": self.kind,
+            "time": self.time,
+            "block": self.block,
+            "amount": self.amount,
+            "token": self.token,
+            "counterparty": self.counterparty,
+            "status": self.status,
+        }
+
+
+@dataclass(frozen=True)
+class History:
+    """What one source could say about an address's past, and how much of it that is.
+
+    ``source`` is ``node`` when a full node answered from its own data and
+    ``indexer`` when the answer came from an address index such as Esplora.
+    ``complete`` is True only when the source says this is every item there is.
+    ``coverage`` says in words what was looked at, so a partial answer is never
+    mistaken for the whole history.
+    """
+
+    address: str
+    chain: str
+    provider: str
+    source: str
+    coverage: str
+    complete: bool
+    unit: str
+    decimals: int
+    items: tuple[HistoryItem, ...] = ()
+    sent_count: int | None = None
+    observed_at: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "address": self.address,
+            "chain": self.chain,
+            "provider": self.provider,
+            "source": self.source,
+            "coverage": self.coverage,
+            "complete": self.complete,
+            "unit": self.unit,
+            "decimals": self.decimals,
+            "sent_count": self.sent_count,
+            "observed_at": self.observed_at,
+            "items": [item.to_dict() for item in self.items],
+        }

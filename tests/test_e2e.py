@@ -19,6 +19,7 @@ No test here reaches the internet. Two local stand-ins take its place:
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -280,8 +281,10 @@ def test_a_watchlist_on_stdin_with_a_phrase_one_word_per_line(tmp_path: Path, pr
     _schema_check({"results": rows})
     assert [row.get("refused", False) for row in rows] == [False, True, False]
     assert "12-word seed phrase" in rows[1]["reason"]
-    assert all(host.split(":")[0] in ("blockstream.info", "mempool.space", "api.mainnet-beta.solana.com")
-               for host in proxy.hosts)
+    assert all(
+        host.split(":")[0] in ("blockstream.info", "mempool.space", "api.mainnet-beta.solana.com")
+        for host in proxy.hosts
+    )
 
 
 def test_a_batch_with_a_refused_row_still_checks_the_others(tmp_path: Path) -> None:
@@ -409,13 +412,30 @@ class _FakeChains(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         method = request["method"]
-        if method == "eth_getBalance":
+        if self.path == "/core":
+            # Bitcoin Core: Basic auth, amounts as JSON numbers in BTC.
+            if self.headers.get("Authorization") != "Basic " + base64.b64encode(b"u:p").decode():
+                self._send(401, {"result": None, "error": {"code": -1, "message": "unauthorized"}})
+                return
+            unspents = [{"txid": "ab" * 32, "vout": 0, "amount": 0.5, "height": 800_000}]
+            result = {"success": True, "height": 870_000, "unspents": unspents, "total_amount": 0.5}
+            self._send(200, {"result": result, "error": None, "id": "watchlab"})
+        elif method == "eth_chainId":
+            self._send(200, {"jsonrpc": "2.0", "id": 1, "result": {"/bnb": "0x38"}.get(self.path, "0x1")})
+        elif method == "eth_getBalance":
             self._send(200, {"jsonrpc": "2.0", "id": 1, "result": hex(10**18 + 5)})
         elif method == "eth_blockNumber":
             self._send(200, {"jsonrpc": "2.0", "id": 1, "result": "0x1"})
+        elif method == "eth_getTransactionCount":
+            self._send(200, {"jsonrpc": "2.0", "id": 1, "result": "0x7"})
+        elif method == "eth_getLogs":
+            self._send(200, {"jsonrpc": "2.0", "id": 1, "result": []})
         elif method == "getBalance":
             result = {"context": {"slot": 9}, "value": 2_500_000_000}
             self._send(200, {"jsonrpc": "2.0", "id": 1, "result": result})
+        elif method == "getSignaturesForAddress":
+            entries = [{"signature": "4" * 88, "slot": 9, "blockTime": 1_700_000_000, "err": None}]
+            self._send(200, {"jsonrpc": "2.0", "id": 1, "result": entries})
         else:
             self._send(200, {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "\x1b[31mno"}})
 
@@ -481,3 +501,59 @@ def test_the_readme_library_example_runs(tmp_path: Path, chains: str) -> None:
     assert lines[1] == "57.88500744"
     assert lines[2:] == ["True 1.000000000000000005", lines[3]]
     assert lines[3].startswith("False not a Bitcoin or Solana address")
+
+
+# ------------------------------------------------- your own node, over sockets
+
+
+def test_cli_reads_bnb_from_your_own_node(tmp_path: Path, chains: str) -> None:
+    result = run("--json", "--rpc", f"bnb={chains}/bnb", "--chain", "bsc", ETH, cwd=tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    row = json.loads(result.stdout)["results"][0]
+    _schema_check({"results": [row]})
+    assert (row["chain"], row["balance"]["unit"], row["balance"]["formatted"]) == (
+        "bnb",
+        "BNB",
+        "1.000000000000000005",
+    )
+    assert row["balance"]["provider"] == "your-node"
+
+
+def test_cli_refuses_a_node_that_serves_another_chain(tmp_path: Path, chains: str) -> None:
+    result = run("--quiet", "--rpc", f"polygon={chains}/eth", "--chain", "polygon", ETH, cwd=tmp_path)
+    assert result.returncode == 1
+    assert "serves chain ID 1, not Polygon PoS (137)" in result.stdout
+    assert " POL" not in result.stdout.split("unavailable")[0].split(ETH)[-1]
+
+
+def test_cli_reads_bitcoin_from_your_own_core_node(tmp_path: Path, chains: str) -> None:
+    host = chains.removeprefix("http://")
+    ok = run("--json", "--rpc", f"bitcoin=http://u:p@{host}/core", BTC, cwd=tmp_path)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    balance = json.loads(ok.stdout)["results"][0]["balance"]
+    assert (balance["amount"], balance["height"], balance["provider"]) == (50_000_000, 870_000, "your-node")
+
+    denied = run(
+        "--quiet", "--retries", "0", "--rpc", f"bitcoin=http://u:wrong@{host}/core", BTC, cwd=tmp_path
+    )
+    assert denied.returncode == 1
+    assert "check the RPC user and password" in denied.stdout
+    assert "wrong" not in denied.stdout + denied.stderr, "a password must never be printed"
+
+
+def test_cli_history_from_your_own_nodes(tmp_path: Path, chains: str) -> None:
+    host = chains.removeprefix("http://")
+    sol = run("history", "--json", "--rpc", f"solana={chains}/sol", SOL, cwd=tmp_path)
+    assert sol.returncode == 0, sol.stderr
+    payload = json.loads(sol.stdout)
+    assert payload["complete"] is True and payload["items"][0]["ref"] == "4" * 88
+
+    btc = run("history", "--rpc", f"bitcoin=http://u:p@{host}/core", BTC, cwd=tmp_path)
+    assert btc.returncode == 0, btc.stdout + btc.stderr
+    assert "unspent output" in btc.stdout and "+0.5 BTC" in btc.stdout
+    assert "not its history" in btc.stdout
+
+    evm = run("history", "--rpc", f"bnb={chains}/bnb", "--chain", "bnb", "--blocks", "10", ETH, cwd=tmp_path)
+    assert evm.returncode == 0, evm.stdout + evm.stderr
+    assert "7 transactions sent in total" in evm.stdout
+    assert "nothing in that range" in evm.stdout

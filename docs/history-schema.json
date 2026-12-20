@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/simomistralii/watchlab/blob/main/docs/history-schema.json",
+  "title": "watchlab history JSON output",
+  "description": "Output of `watchlab history --json`: what one source could say about an address's past, and how much of it that is.",
+  "oneOf": [
+    {
+      "title": "History",
+      "type": "object",
+      "required": ["address", "chain", "provider", "source", "coverage", "complete", "unit", "decimals", "sent_count", "observed_at", "items", "ok"],
+      "properties": {
+        "address": {"type": "string"},
+        "chain": {"type": "string"},
+        "provider": {"type": "string"},
+        "source": {"enum": ["node", "indexer"], "description": "node: a full node answered from its own data; indexer: an address index such as Esplora"},
+        "coverage": {"type": "string", "description": "What was looked at, in words. Read it before trusting an empty list."},
+        "complete": {"type": "boolean", "description": "True only when the source says these are all the items there are."},
+        "unit": {"type": "string"},
+        "decimals": {"type": "integer", "minimum": 0},
+        "sent_count": {"type": ["integer", "null"], "minimum": 0, "description": "EVM only: transactions this address has sent, ever (its nonce)."},
+        "observed_at": {"type": "string"},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref", "kind", "time", "block", "amount", "token", "counterparty", "status"],
+            "properties": {
+              "ref": {"type": "string", "description": "Transaction hash, Solana signature, or txid:vout for an unspent output."},
+              "kind": {"type": "string"},
+              "time": {"type": ["string", "null"]},
+              "block": {"type": ["integer", "null"], "minimum": 0},
+              "amount": {"type": ["integer", "null"], "description": "Change for this address in base units (of the token when token is set); negative is money out."},
+              "token": {"type": ["string", "null"]},
+              "counterparty": {"type": ["string", "null"]},
+              "status": {"enum": ["ok", "failed", "pending"]}
+            },
+            "additionalProperties": false
+          }
+        },
+        "ok": {"const": true}
+      },
+      "additionalProperties": false
+    },
+    {
+      "title": "Error",
+      "type": "object",
+      "required": ["input", "error", "ok"],
+      "properties": {"input": {"type": "string"}, "error": {"type": "string"}, "ok": {"const": false}},
+      "additionalProperties": false
+    },
+    {
+      "title": "Refused input",
+      "type": "object",
+      "required": ["refused", "reason"],
+      "properties": {"refused": {"const": true}, "reason": {"type": "string"}},
+      "additionalProperties": false
+    }
+  ]
+}

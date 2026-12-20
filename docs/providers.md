@@ -5,22 +5,51 @@ else. There is no code path that turns a failure into a zero.
 
 ## Endpoints
 
-| Chain | Provider | Endpoint | Call |
-| --- | --- | --- | --- |
-| Bitcoin | `blockstream` | `https://blockstream.info/api` | `GET /address/{address}` |
-| Bitcoin | `mempool.space` | `https://mempool.space/api` | `GET /address/{address}` |
-| Ethereum | `publicnode` | `https://ethereum-rpc.publicnode.com` | `eth_getBalance`, `eth_blockNumber` |
-| Ethereum | `cloudflare-eth` | `https://cloudflare-eth.com` | `eth_getBalance`, `eth_blockNumber` |
-| Solana | `solana-mainnet` | `https://api.mainnet-beta.solana.com` | `getBalance` |
+The chain table in `src/watchlab/chains.py` is the only list of endpoints; the
+README's chain table and `watchlab providers` are both generated from it.
 
-Providers are tried in that order for their chain. `--provider NAME` pins one.
+| Kind | Chains | Calls |
+| --- | --- | --- |
+| Esplora (public default, or `--rpc bitcoin=esplora+URL`) | Bitcoin | `GET /address/{address}`; history: `GET /address/{address}/txs`, then `/txs/chain/{last txid}` |
+| Bitcoin Core (`--rpc bitcoin=URL`) | Bitcoin | `scantxoutset start ["addr(ADDRESS)"]`, for the balance and the unspent outputs |
+| EVM JSON-RPC | Ethereum, BNB Smart Chain, Polygon, Arbitrum, Base, OP Mainnet, Avalanche | `eth_chainId` (once per endpoint), `eth_getBalance`, `eth_blockNumber`; history: `eth_getTransactionCount`, `eth_getLogs` |
+| Solana JSON-RPC | Solana | `getBalance`; history: `getSignaturesForAddress`, and `getTransaction` with `--details` |
+
+Providers are tried in table order for their chain. `--provider NAME` pins one,
+and `--rpc CHAIN=URL` replaces the chain's list with your node.
+
+## The chain-ID check
+
+An EVM endpoint is asked `eth_chainId` before its first balance is used, and is
+refused with `this endpoint serves chain ID X, not NAME (Y)` if the answer is
+not the chain it was asked about. The next provider is then tried. This is what
+makes a typo in `--rpc`, or a public endpoint that starts serving another
+chain, an error rather than a wrong number.
+
+## Bitcoin Core
+
+`scantxoutset` reads the node's UTXO set for one output descriptor,
+`addr(ADDRESS)`. It needs no wallet and no address index, works on a pruned
+node, and returns amounts as JSON numbers in BTC, which watchlab reads as
+decimals and converts to whole satoshis (anything that is not whole satoshis is
+refused). A scan walks the whole set, so it is allowed 600 seconds whatever
+`--timeout` says, and Bitcoin Core runs one scan at a time: a second request
+while one is running gets `Scan already in progress`, which is reported as is.
+
+Credentials in the URL (`http://user:password@host:8332`, or the cookie file's
+`__cookie__:...`) are moved into an `Authorization: Basic` header; the URL that
+watchlab keeps, and every error that names it, has no password in it. A `401`
+or `403` adds "check the RPC user and password" to the error.
 
 ## Units
 
 | Chain | Base unit | Decimals | Unit |
 | --- | --- | --- | --- |
 | Bitcoin | satoshi | 8 | BTC |
-| Ethereum | wei | 18 | ETH |
+| Ethereum, Arbitrum, Base, OP Mainnet | wei | 18 | ETH |
+| BNB Smart Chain | wei | 18 | BNB |
+| Polygon PoS | wei | 18 | POL |
+| Avalanche C-Chain | wei (nAVAX x 10^9) | 18 | AVAX |
 | Solana | lamport | 9 | SOL |
 
 Amounts are held as integers in base units and formatted with `Decimal`, never

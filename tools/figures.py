@@ -28,6 +28,7 @@ from urllib.parse import urlsplit
 
 from watchlab import base58, detect, refusal_reason
 from watchlab.addresses import BITCOIN_KINDS
+from watchlab.chains import CHAIN_SPECS, EVM_FAMILY
 from watchlab.client import DEFAULT_ENDPOINTS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -230,7 +231,6 @@ def banner() -> str:
 # -------------------------------------------------------------------- pipeline
 
 
-TICKERS = {"bitcoin": "btc", "ethereum": "eth", "solana": "sol"}
 
 
 def _gist(reason: str) -> str:
@@ -243,26 +243,36 @@ def _gist(reason: str) -> str:
 def pipeline() -> str:
     """Every stage between a pasted string and a printed balance, read from the code."""
     gate = sorted({_gist(reason) for _, reason in refusals()})
-    kinds = [f"bitcoin {kind}" for kind in BITCOIN_KINDS] + ["ethereum account · EIP-55", "solana ed25519"]
+    evm = [spec.name for spec in CHAIN_SPECS if spec.family == EVM_FAMILY]
+    kinds = [f"bitcoin {kind}" for kind in BITCOIN_KINDS] + [
+        "0x account · EIP-55, valid on",
+        *[f"  {', '.join(evm[i : i + 3])}" for i in range(0, len(evm), 3)],
+        "solana ed25519",
+    ]
     hosts = [
-        (chain, name, urlsplit(url).netloc)
+        f"{chain:<9} {urlsplit(items[0][1]).netloc}" + (f" +{len(items) - 1}" if len(items) > 1 else "")
         for chain, items in DEFAULT_ENDPOINTS.items()
-        for name, url in items
     ]
     columns: list[tuple[str, str, list[str], str]] = [
         ("01", "REFUSAL GATE", gate, RED),
         ("02", "VALIDATOR", kinds, BLUE),
-        ("03", "PROVIDERS", [f"{TICKERS.get(chain, chain)} · {host}" for chain, _, host in hosts], VIOLET),
+        ("03", "NODES", [*hosts, "", "--rpc CHAIN=URL: your own node"], VIOLET),
         (
             "04",
             "OUTPUT",
-            ["table on stdout", "JSON (docs/schema.json)", "note on stderr", "exit 0 · 1 · 2"],
+            [
+                "balance table on stdout",
+                "history with its coverage",
+                "JSON (docs/*schema.json)",
+                "note on stderr",
+                "exit 0 · 1 · 2",
+            ],
             GREEN,
         ),
     ]
     row_h = 21
     rows = max(len(items) for _, _, items, _ in columns)
-    col_w, gap, left, top = 286, 30, 36, 96
+    col_w, gap, left, top = 320, 30, 36, 96
     width = left * 2 + len(columns) * col_w + (len(columns) - 1) * gap
     height = top + 70 + rows * row_h + 64
     out = _svg_open(width, height, "The watchlab pipeline: refusal gate, validator, providers, output")
@@ -297,7 +307,8 @@ def pipeline() -> str:
         out.append("</g>")
         out.append(f'<g font-family="{MONO}">')
         for line, item in enumerate(items):
-            out.append(_text(x + 16, top + 58 + line * row_h, item, size=12, fill=INK))
+            y = top + 58 + line * row_h
+            out.append(_text(x + 16, y, item, size=12, fill=INK, style="white-space:pre"))
         out.append("</g>")
         if index:
             mid = top + panel_h / 2
@@ -309,7 +320,8 @@ def pipeline() -> str:
         _text(
             left,
             height - 22,
-            f"{len(gate)} refusals · {len(kinds)} address kinds · {len(hosts)} endpoints · "
+            f"{len(gate)} refusals · {len(CHAIN_SPECS)} chains · "
+            f"{sum(len(items) for items in DEFAULT_ENDPOINTS.values())} public endpoints · "
             "drawn by tools/figures.py",
             size=12,
             fill=INK_2,
@@ -412,6 +424,30 @@ def readme_gate() -> str:
     return "\n".join(lines)
 
 
+CHAINS_START, CHAINS_END = "<!-- chains:start -->", "<!-- chains:end -->"
+
+HISTORY = {
+    "bitcoin": "your node: the coins it holds now · Esplora: every transaction (an indexer)",
+    "evm": "transactions sent (exact) · token transfers in a recent block window",
+    "solana": "every transaction, from the node's own index",
+}
+
+
+def readme_chains() -> str:
+    lines = [
+        CHAINS_START,
+        "| Chain | Unit | Chain ID | Public endpoints | History |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for spec in CHAIN_SPECS:
+        hosts = ", ".join(f"`{urlsplit(url).netloc}`" for _, url in spec.endpoints)
+        chain_id = str(spec.chain_id) if spec.chain_id is not None else "-"
+        title = spec.title if spec.title.lower() == spec.name else f"{spec.title} (`{spec.name}`)"
+        lines.append(f"| {title} | {spec.unit} | {chain_id} | {hosts} | {HISTORY[spec.family]} |")
+    lines.append(CHAINS_END)
+    return "\n".join(lines)
+
+
 def readme_bench(data: dict[str, Any]) -> str:
     us = {row["operation"]: row["median_us"] for row in data["results"]}
     validate = [row["median_us"] for row in data["results"] if row["group"] == "Validate"]
@@ -445,6 +481,7 @@ def _replace(text: str, start: str, end: str, body: str) -> str:
 def readme(data: dict[str, Any]) -> str:
     text = README.read_text(encoding="utf-8")
     text = _replace(text, GATE_START, GATE_END, readme_gate())
+    text = _replace(text, CHAINS_START, CHAINS_END, readme_chains())
     return _replace(text, BENCH_START, BENCH_END, readme_bench(data))
 
 
