@@ -15,6 +15,12 @@ README's chain table and `watchlab providers` are both generated from it.
 | EVM JSON-RPC | Ethereum, BNB Smart Chain, Polygon, Arbitrum, Base, OP Mainnet, Avalanche | `eth_chainId` (once per endpoint), `eth_getBalance`, `eth_blockNumber`; history: `eth_getTransactionCount`, `eth_getLogs` |
 | Solana JSON-RPC | Solana | `getBalance`; history: `getSignaturesForAddress`, and `getTransaction` with `--details` |
 
+When one Solana endpoint is selected, several distinct uncached addresses
+share one JSON-RPC batch of finalized `getBalance` calls. Replies are matched
+by ID, so a missing or failed reply yields an error for that address. A single
+lookup still uses one ordinary request. With multiple eligible endpoints,
+lookups retain their per-address fallback order.
+
 Providers are tried in table order for their chain. `--provider NAME` pins one,
 and `--rpc CHAIN=URL` replaces the chain's list with your node.
 

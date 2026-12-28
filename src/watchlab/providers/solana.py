@@ -42,15 +42,19 @@ class SolanaProvider:
         self.chain = self.spec.name
         self.headers = headers
 
-    def _call(self, method: str, params: list[Any]) -> Any:
-        payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
+    def _post(self, payload: bytes) -> Any:
         try:
-            data = self.http.post_json(self.url, payload, headers=self.headers)
+            return self.http.post_json(self.url, payload, headers=self.headers)
         except HttpError as exc:
             raise ProviderError(self.name, str(exc), status=exc.status, url=self.url) from None
         except (TransportError, JsonError) as exc:
             raise ProviderError(self.name, str(exc), url=self.url) from None
 
+    def _call(self, method: str, params: list[Any]) -> Any:
+        payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
+        return self._result(self._post(payload))
+
+    def _result(self, data: Any) -> Any:
         if not isinstance(data, dict):
             raise ProviderError(self.name, "expected a JSON-RPC object", url=self.url)
         if data.get("error") is not None:
@@ -64,6 +68,40 @@ class SolanaProvider:
 
     def fetch(self, address: Address) -> Balance:
         result = self._call("getBalance", [address.value, {"commitment": "finalized"}])
+        return self._balance(address, result)
+
+    def fetch_many(self, addresses: list[Address]) -> list[Balance | ProviderError]:
+        """Match replies by ID. A missing reply fails only that lookup."""
+        requests = [
+            {
+                "jsonrpc": "2.0",
+                "id": index,
+                "method": "getBalance",
+                "params": [address.value, {"commitment": "finalized"}],
+            }
+            for index, address in enumerate(addresses, 1)
+        ]
+        data = self._post(json.dumps(requests).encode("utf-8"))
+        if not isinstance(data, list):
+            raise ProviderError(self.name, "expected a JSON-RPC batch", url=self.url)
+        replies: dict[int, Any] = {}
+        for reply in data:
+            key = reply.get("id") if isinstance(reply, dict) else None
+            if type(key) is not int or not 1 <= key <= len(addresses) or key in replies:
+                raise ProviderError(self.name, "invalid or duplicate batch response ID", url=self.url)
+            replies[key] = reply
+
+        results: list[Balance | ProviderError] = []
+        for index, address in enumerate(addresses, 1):
+            try:
+                if index not in replies:
+                    raise ProviderError(self.name, "missing getBalance reply", url=self.url)
+                results.append(self._balance(address, self._result(replies[index])))
+            except ProviderError as exc:
+                results.append(exc)
+        return results
+
+    def _balance(self, address: Address, result: Any) -> Balance:
         if not isinstance(result, dict):
             raise ProviderError(self.name, "getBalance returned no result object", url=self.url)
         value = base_units(result.get("value"))

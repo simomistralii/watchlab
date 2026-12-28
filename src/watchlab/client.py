@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import chains as chain_table
-from .addresses import CHAINS, Address, InvalidAddress, family, validate
+from .addresses import CHAINS, SOLANA, Address, InvalidAddress, family, validate
 from .cache import TTLCache
 from .guard import KeyMaterialRefused, assert_no_key_material, shown
 from .http import HttpClient, RateLimiter, Transport
@@ -230,6 +230,10 @@ class Client:
         """
         wanted = _chain_list(chain)
         results: list[Lookup] = []
+        # Keep the existing fallback order for multi-endpoint configurations.
+        nodes = [p for p in self._providers.get(SOLANA, []) if provider is None or p.name == provider]
+        node = nodes[0] if len(nodes) == 1 else None
+        pending: dict[Address, list[int]] = {}
         for text in texts:
             try:
                 assert_no_key_material(text)
@@ -250,13 +254,51 @@ class Client:
                 continue
             for target in targets:
                 address = validate(text, target)
+                if target == SOLANA and isinstance(node, SolanaProvider):
+                    cached = self.cache.get((target, address.value, provider or "*")) if use_cache else None
+                    if isinstance(cached, Balance):
+                        results.append(Lookup(text, address, cached.with_cache_flag(True)))
+                    else:
+                        pending.setdefault(address, []).append(len(results))
+                        results.append(Lookup(text, address))
+                    continue
                 try:
                     balance = self.balance(text, chain=target, provider=provider, use_cache=use_cache)
                 except (BalanceUnavailable, ValueError) as exc:
                     results.append(Lookup(input=text, address=address, error=str(exc)))
                     continue
                 results.append(Lookup(input=text, address=address, balance=balance))
+        if pending and isinstance(node, SolanaProvider):
+            self._solana_balances(node, pending, results, provider, use_cache)
         return results
+
+    def _solana_balances(
+        self,
+        node: SolanaProvider,
+        pending: dict[Address, list[int]],
+        results: list[Lookup],
+        provider: str | None,
+        use_cache: bool,
+    ) -> None:
+        """Fill the original row positions, requesting each distinct cache miss once."""
+        addresses = list(pending)
+        try:
+            answers: list[Balance | ProviderError] = (
+                [node.fetch(addresses[0])] if len(addresses) == 1 else node.fetch_many(addresses)
+            )
+        except ProviderError as exc:
+            answers = [exc] * len(addresses)
+        for address, answer in zip(addresses, answers, strict=True):
+            if use_cache and isinstance(answer, Balance):
+                self.cache.set((SOLANA, address.value, provider or "*"), answer)
+            for offset, index in enumerate(pending[address]):
+                text = results[index].input
+                if isinstance(answer, ProviderError):
+                    error = BalanceUnavailable(address.value, [str(answer)])
+                    results[index] = Lookup(text, address, error=str(error))
+                else:
+                    value = answer.with_cache_flag(True) if use_cache and offset else answer
+                    results[index] = Lookup(text, address, value)
 
     def history(
         self,
